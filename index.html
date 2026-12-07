@@ -716,7 +716,8 @@ html[data-mode="dark"] .layer-backdrop { background: rgb(0 0 0 / .55); }
 }
 .site-foot a:hover, .set-foot a:hover { color: var(--accent); border-bottom-color: var(--accent); }
 .sf-ver { font-variant-numeric: tabular-nums; letter-spacing: .02em; }
-@media (max-width: 520px) { .site-foot .sf-tip--long { display: none; } }
+.sf-lead-sm { display: none; }
+@media (max-width: 520px) { .sf-lead { display: none; } .sf-lead-sm { display: inline; } }
 
 /* 全书架检索 */
 .fs { margin-bottom: 20px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--shadow-1); overflow: hidden; }
@@ -1430,9 +1431,9 @@ html { -webkit-text-size-adjust: 100%; }
   <div class="statrow" id="statrow" hidden><div class="stats" id="stats" aria-live="polite"></div></div>
   <main class="content" id="content"><div class="wrap" id="wrap"></div></main>
   <footer class="site-foot">
-    <span>纸湖是开源项目，源码与版本更新在</span>
+    <span class="sf-lead">纸湖是开源项目，源码与版本更新在</span>
+    <span class="sf-lead-sm">开源项目 · 源码在</span>
     <a href="https://github.com/bizihucom/zihu" target="_blank" rel="noopener noreferrer">github.com/bizihucom/zihu</a>
-    <span class="sf-tip sf-tip--long">· 有问题或建议，欢迎去那边提 issue</span>
     <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v1.0.1</a>
   </footer>
 </div>
@@ -2325,7 +2326,7 @@ function showSettings() {
     </div>
     <h4>键盘</h4>
     <div class="keys"><span><span class="kbd">/</span></span><div>聚焦搜索框</div><span><span class="kbd">Esc</span></span><div>清空搜索 / 关闭弹窗</div><span><span class="kbd">←</span> <span class="kbd">→</span></span><div>阅读时翻页（更多快捷键见阅读器「更多 → 快捷键」）</div></div>
-    <p class="set-foot">${esc(identName())} <a data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">${esc(verText())}</a> · 单文件、离线运行、不上传任何数据<br>开源项目，源码、版本更新与问题反馈都在 <a href="https://github.com/bizihucom/zihu" target="_blank" rel="noopener noreferrer">github.com/bizihucom/zihu</a></p>`,
+    <p class="set-foot">${esc(identName())} <a data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">${esc(verText())}</a> · 单文件、离线运行、不上传任何数据<br>开源项目，源码与版本更新都在 <a href="https://github.com/bizihucom/zihu" target="_blank" rel="noopener noreferrer">github.com/bizihucom/zihu</a></p>`,
     foot: `<button class="btn" data-act="close">完成</button>`,
   });
   $('#set-theme').value = sh.theme; $('#set-sort').value = sh.sort;
