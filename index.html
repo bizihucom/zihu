@@ -701,6 +701,23 @@ html[data-mode="dark"] .layer-backdrop { background: rgb(0 0 0 / .55); }
 .stat-k { font-size: 11px; color: var(--muted); letter-spacing: .12em; white-space: nowrap; }
 .stat-k em { font-style: normal; color: var(--ink-2); }
 
+/* 页脚：源码入口（首页底部 + 设置弹窗底部共用） */
+.site-foot {
+  display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 2px 6px;
+  flex: none; padding: 9px 16px calc(9px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+  font-size: 11.5px; color: var(--muted); line-height: 1.75; text-align: center;
+}
+.set-foot { margin: 14px 0 0; font-size: 12px; line-height: 1.9; color: var(--muted); }
+.site-foot a, .set-foot a {
+  color: var(--ink-2); text-decoration: none; padding-bottom: 1px;
+  border-bottom: 1px dashed color-mix(in oklch, var(--muted) 55%, transparent);
+  transition: color var(--duration-quick) var(--ease-out), border-color var(--duration-quick) var(--ease-out);
+}
+.site-foot a:hover, .set-foot a:hover { color: var(--accent); border-bottom-color: var(--accent); }
+.sf-ver { font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+@media (max-width: 520px) { .site-foot .sf-tip--long { display: none; } }
+
 /* 全书架检索 */
 .fs { margin-bottom: 20px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--shadow-1); overflow: hidden; }
 .fs--after { margin: 24px 0 0; }
@@ -728,8 +745,8 @@ html[data-mode="dark"] .layer-backdrop { background: rgb(0 0 0 / .55); }
 .fs-hits mark { background: var(--accent-soft); color: var(--accent); border-radius: 2px; padding: 0 1px; }
 .fs-foot { padding: 2px 18px 12px; font-size: 11px; color: var(--muted); letter-spacing: .02em; }
 
-.content { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 12px 28px 56px; position: relative; scrollbar-gutter: stable; }
-.wrap { max-width: 1240px; margin: 0 auto; }
+.content { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 12px 28px 32px; position: relative; scrollbar-gutter: stable; display: flex; flex-direction: column; }
+.wrap { max-width: 1240px; width: 100%; margin: 0 auto; flex: 1 0 auto; display: flex; flex-direction: column; }
 
 /* 继续阅读 */
 .resume {
@@ -853,7 +870,7 @@ html[data-mode="dark"] .layer-backdrop { background: rgb(0 0 0 / .55); }
 .row-head { display: grid; grid-template-columns: 44px minmax(0, 1.3fr) minmax(120px, 1fr) 92px 92px 36px; gap: 16px; padding: 6px 14px 10px; font-size: 12px; color: var(--muted); letter-spacing: .04em; }
 
 /* 空状态 / 首次使用 */
-.hero { min-height: calc(100vh - 200px); display: grid; place-items: center; text-align: center; padding: 32px 20px 56px; }
+.hero { flex: 1; display: grid; place-items: center; text-align: center; padding: 28px 20px 20px; }
 .hero-inner { max-width: 600px; display: flex; flex-direction: column; align-items: center; }
 .hero-books { position: relative; width: 220px; height: 170px; margin-bottom: 30px; perspective: 900px; }
 .hero-book {
@@ -1412,6 +1429,12 @@ html { -webkit-text-size-adjust: 100%; }
   </div>
   <div class="statrow" id="statrow" hidden><div class="stats" id="stats" aria-live="polite"></div></div>
   <main class="content" id="content"><div class="wrap" id="wrap"></div></main>
+  <footer class="site-foot">
+    <span>纸湖是开源项目，源码与版本更新在</span>
+    <a href="https://github.com/bizihucom/zihu" target="_blank" rel="noopener noreferrer">github.com/bizihucom/zihu</a>
+    <span class="sf-tip sf-tip--long">· 有问题或建议，欢迎去那边提 issue</span>
+    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v1.0.1</a>
+  </footer>
 </div>
 
 <!-- 阅读器 -->
@@ -1674,6 +1697,40 @@ const idb = {
 const CONFIG_NAME = '阅读器配置.json';
 const LS_KEY = 'zhijian.config.v1';
 const IDENTITY_DEFAULTS = { seal: '纸', name: '纸湖', sub: '本地小说阅读器', title: '' };
+
+/* ---------- 版本：跟随 GitHub 仓库的最新 tag ---------- */
+const REPO = 'bizihucom/zihu';
+const REPO_URL = 'https://github.com/' + REPO;
+const APP_VER = '1.0.1';   // 离线兜底；发新 tag 时同步这里的数字
+let GH_TAG = '';
+const verText = () => GH_TAG || ('v' + APP_VER);
+const verHref = () => (GH_TAG ? `${REPO_URL}/releases/tag/${GH_TAG}` : `${REPO_URL}/releases`);
+function applyVersion() {
+  document.querySelectorAll('[data-ver]').forEach((el) => {
+    el.textContent = verText();
+    if (el.tagName === 'A') { el.href = verHref(); el.title = '查看这个版本的更新'; }
+  });
+}
+async function syncVersion() {
+  const KEY = 'zj.ver.1';
+  let cached = null; try { cached = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { /* ignore */ }
+  if (cached && cached.tag) { GH_TAG = cached.tag; applyVersion(); }
+  if (cached && Date.now() - cached.t < 6 * 3600e3) return;   // 6 小时缓存，避免反复打 API
+  if (!navigator.onLine) return;
+  const urls = [`https://api.github.com/repos/${REPO}/releases/latest`, `https://api.github.com/repos/${REPO}/tags?per_page=1`];
+  for (const u of urls) {
+    try {
+      const r = await fetch(u, { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store' });
+      if (!r.ok) continue;
+      const j = await r.json();
+      const tag = Array.isArray(j) ? (j[0] && j[0].name) : j.tag_name;
+      if (!tag) continue;
+      GH_TAG = tag; applyVersion();
+      try { localStorage.setItem(KEY, JSON.stringify({ t: Date.now(), tag })); } catch (e) { /* ignore */ }
+      return;
+    } catch (e) { /* 离线或请求失败就沿用兜底版本 */ }
+  }
+}
 const LEGACY_IDENTITY = { seal: '纸', name: '纸间', sub: '本地小说阅读器', title: '' };
 const DEFAULTS = {
   version: 1, app: '纸湖', identity: { ...IDENTITY_DEFAULTS },
@@ -2268,7 +2325,7 @@ function showSettings() {
     </div>
     <h4>键盘</h4>
     <div class="keys"><span><span class="kbd">/</span></span><div>聚焦搜索框</div><span><span class="kbd">Esc</span></span><div>清空搜索 / 关闭弹窗</div><span><span class="kbd">←</span> <span class="kbd">→</span></span><div>阅读时翻页（更多快捷键见阅读器「更多 → 快捷键」）</div></div>
-    <p style="margin-top:14px;font-size:12px">${esc(identName())} v1.0 · 单文件、离线运行、不上传任何数据</p>`,
+    <p class="set-foot">${esc(identName())} <a data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">${esc(verText())}</a> · 单文件、离线运行、不上传任何数据<br>开源项目，源码、版本更新与问题反馈都在 <a href="https://github.com/bizihucom/zihu" target="_blank" rel="noopener noreferrer">github.com/bizihucom/zihu</a></p>`,
     foot: `<button class="btn" data-act="close">完成</button>`,
   });
   $('#set-theme').value = sh.theme; $('#set-sort').value = sh.sort;
@@ -3062,6 +3119,7 @@ const Reader = {
     else S.pendingDir = saved;
   }
   await loadConfig(); applySettings();
+  applyVersion(); syncVersion();
   $('#search-input').value = ''; S.query = '';
   if (S.dir) await scan(); else renderShelf();
   filterTabs.set(S.cfg.shelf.filter, false, false);
