@@ -938,6 +938,14 @@ html[data-mode="dark"] .layer-backdrop { background: rgb(0 0 0 / .55); }
 .set-item-text { flex: 1; min-width: 0; }
 .set-item-text b { display: block; font-weight: 500; }
 .set-item-text span { font-size: 12px; color: var(--muted); }
+/* 书架来源：勾选列表 */
+.src-row { gap: 10px; }
+.src-ck { width: 16px; height: 16px; flex: none; accent-color: var(--accent); cursor: pointer; margin: 0; }
+.src-row.is-off { opacity: .5; }
+.src-row.is-off .set-item-text b { text-decoration: line-through; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.src-badge { display: inline-block; margin-left: 4px; padding: 0 5px; border-radius: 4px; font-size: 10px; font-weight: 400; letter-spacing: .04em; color: var(--accent); background: color-mix(in oklch, var(--accent) 12%, transparent); vertical-align: 1px; }
+.src-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.src-hint { margin: 10px 0 0; font-size: 12px; color: var(--muted); line-height: 1.7; }
 .kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface-2); font-size: 12px; font-family: var(--font-sans); text-align: center; color: var(--ink-2); }
 .keys { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; font-size: 13px; align-items: center; }
 .keys div:nth-child(even) { color: var(--ink-2); }
@@ -1756,6 +1764,7 @@ const MARGINS = [{ name: '窄', px: 36 }, { name: '适中', px: 72 }, { name: '�
 const S = {
   cfg: JSON.parse(JSON.stringify(DEFAULTS)),
   books: new Map(), dir: null, dirName: '', pendingDir: null, writable: false, source: null, files: null,
+  srcs: [], srcSeq: 0,
   query: '', scanning: false, indexing: false, readTimer: 0,
   fs: { q: '', seq: 0, status: 'idle', running: false, done: 0, total: 0, hits: 0, skipped: 0, books: new Map(), expanded: new Set() },
 };
@@ -2110,8 +2119,8 @@ function heroHTML() {
     <div class="t-stagger" id="hero-text">
       <h1 class="t-stagger-line t-stagger-line--1">把散落的 txt，<br>收进一间安静的书房</h1>
       <p class="t-stagger-line t-stagger-line--2">${MOBILE
-        ? `选中的 txt 会自动分章，点开就能读。进度、书签和排版设置保存在这台设备的浏览器里，换设备可以从设置里导出带走。`
-        : `选择存放小说的文件夹，${esc(identName())}会扫描其中的全部 txt 并自动分章。阅读进度、书签和排版设置都保存在同一个文件夹里——文件夹走到哪，进度跟到哪。`}</p>
+        ? `选中的 txt 会自动分章，点开就能读。可以分几次导入，书会并到同一张书架上；进度、书签和排版设置保存在这台设备的浏览器里，换设备可以从设置里导出带走。`
+        : `选择存放小说的文件夹，${esc(identName())}会扫描其中的全部 txt 并自动分章。想在别处加书，再点一次「添加文件夹」即可，多个文件夹的书会并到同一张书架上。`}</p>
       <div class="hero-actions t-stagger-line t-stagger-line--3"><button class="btn btn--accent" data-act="pick">${ic(MOBILE ? 'upload' : 'folder')} ${MOBILE ? '选择 txt 文件' : '选择小说文件夹'}</button>${MOBILE ? '' : `<button class="btn" data-act="pick-ro">${ic('upload')} 只读方式打开</button>`}</div>
       <p class="hero-note t-stagger-line t-stagger-line--4">${MOBILE
         ? '支持一次多选，也可以直接选整个文件夹；文件只在本机读取，不会上传。'
@@ -2133,15 +2142,21 @@ function renderShelf() {
   const wrap = $('#wrap'); const sh = S.cfg.shelf;
   if (filterTabs) { const cnt = filterCounts(); filterTabs.tabs.forEach((t) => { const [k] = FILTERS.find((f) => f[0] === t.dataset.val); $('.cnt', t).textContent = cnt[k] ?? ''; }); }
   renderStats();
-  $('#src-chip').hidden = !S.source && !S.dir;
-  if (S.source || S.dir) { $('#src-chip .name').textContent = S.dirName || '拖入的文件'; $('#src-chip .ro').textContent = S.source === 'fs' && S.writable ? '可保存进度' : '进度存浏览器'; $('#src-chip .ro').style.color = S.source === 'fs' && S.writable ? 'var(--accent)' : ''; }
-  $('#btn-pick-text').textContent = MOBILE ? '导入' : (S.books.size || S.scanning ? '更换文件夹' : '选择文件夹');
+  $('#src-chip').hidden = !S.srcs.length;
+  if (S.srcs.length) {
+    const n = S.srcs.filter((s) => s.enabled).length;
+    $('#src-chip .name').textContent = S.srcs.length === 1 ? (S.srcs[0].name || '来源') : `${S.srcs.length} 个来源`;
+    $('#src-chip .ro').textContent = S.writable ? '可保存进度' : '进度存浏览器';
+    $('#src-chip .ro').style.color = S.writable ? 'var(--accent)' : '';
+    $('#src-chip').title = `书架来源：${S.srcs.map((s) => (s.enabled ? '' : '（已隐藏）') + s.name).join('、')}`;
+  }
+  $('#btn-pick-text').textContent = MOBILE ? '导入' : (S.srcs.length ? '添加文件夹' : '选择文件夹');
 
   if (S.scanning) { wrap.innerHTML = skeletonHTML; return; }
   if (!S.books.size) {
     if (S.fs.seq || S.fs.books.size) fsReset('');
-    wrap.innerHTML = (S.dir || S.source ? emptyHTML('这个位置里没有 txt 文件', MOBILE ? '换一批文件，或点上面的按钮重新选择。' : '换一个文件夹，或者直接把 txt 拖进来。', `<button class="btn" data-act="pick">${ic(MOBILE ? 'upload' : 'folder')} ${MOBILE ? '重新选择' : '选择文件夹'}</button> <button class="btn btn--ghost" data-act="rescan">${ic('refresh')} 重新扫描</button>`) : heroHTML())
-      + (S.pendingDir ? `<div class="banner">${ic('info')}<span>上次打开的「<b>${esc(S.pendingDir.name)}</b>」需要重新授权才能访问。</span><div class="spacer"></div><button class="btn btn--sm" data-act="reauth">${ic('folder-open')} 继续使用</button><button class="btn btn--sm btn--ghost" data-act="pick">换个文件夹</button></div>` : '');
+    wrap.innerHTML = (S.srcs.length ? emptyHTML('这个位置里没有 txt 文件', MOBILE ? '换一批文件，或点上面的按钮重新选择。' : '再添加一个文件夹，或者直接把 txt 拖进来。', `<button class="btn" data-act="pick">${ic('folder')} 添加文件夹</button> <button class="btn btn--ghost" data-act="pick-files">${ic('upload')} 添加文件</button> <button class="btn btn--ghost" data-act="rescan">${ic('refresh')} 重新扫描</button>`) : heroHTML())
+      + (S.pendingDir ? `<div class="banner">${ic('info')}<span>上次打开的「<b>${esc(S.pendingDir.name)}</b>」需要重新授权才能访问。</span><div class="spacer"></div><button class="btn btn--sm" data-act="reauth">${ic('folder-open')} 继续使用</button><button class="btn btn--sm btn--ghost" data-act="pick">换个位置</button></div>` : '');
     requestAnimationFrame(() => requestAnimationFrame(() => $('#hero-text')?.classList.add('is-shown')));
     return;
   }
@@ -2165,18 +2180,31 @@ function renderShelf() {
 /* ---------- 扫描 / 索引 ---------- */
 async function scan() {
   S.scanning = true; renderShelf();
-  let entries = [];
-  try {
-    if (S.source === 'fs' && S.dir) entries = await Lib.scanDir(S.dir);
-    else if (S.source === 'files' && S.files) entries = S.files.map((f) => ({ id: 'file:' + f.name, name: f.name, file: f.file }));
-  } catch (e) { Toast.show('扫描失败：' + (e.message || e.name), { icon: 'info' }); }
+  const entries = [];
+  const srcs = activeSrcs();
+  for (const s of srcs) {
+    try {
+      if (s.kind === 'dir' && s.handle) {
+        let perm = 'granted';
+        try { perm = await s.handle.queryPermission({ mode: s.writable ? 'readwrite' : 'read' }); } catch (e) { perm = 'granted'; }
+        if (perm === 'prompt' && s.writable) { try { perm = await s.handle.queryPermission({ mode: 'read' }); } catch (e) { /* ignore */ } }
+        if (perm !== 'granted') { s.needsAuth = true; continue; }
+        s.needsAuth = false;
+        const list = await Lib.scanDir(s.handle, s.prefix || '');
+        for (const e of list) entries.push(e);
+      } else if (s.kind === 'files' && s.files) {
+        for (const f of s.files) entries.push({ id: s.prefix + 'file:' + f.name, name: f.name, file: f.file });
+      }
+    } catch (e) { Toast.show('扫描失败：' + (e.message || e.name), { icon: 'info' }); }
+  }
+  syncPrimary();
   const books = new Map(); const seen = new Set();
   for (let i = 0; i < entries.length; i += 40) {
     const batch = entries.slice(i, i + 40);
     const infos = await Promise.all(batch.map(async (e) => { try { const f = e.handle ? await e.handle.getFile() : e.file; return { e, size: f.size, mtime: f.lastModified }; } catch (err) { return null; } }));
     for (const it of infos) {
       if (!it) continue; const key = it.e.id; if (seen.has(key)) continue; seen.add(key);
-      books.set(key, { id: key, name: it.e.name, title: cleanTitle(it.e.name), size: it.size, mtime: it.mtime, handle: it.e.handle, file: it.e.file });
+      books.set(key, { id: key, name: it.e.name, title: cleanTitle(it.e.name), size: it.size, mtime: it.mtime, handle: it.e.handle, file: it.e.file, src: it.e.id.includes('/') ? it.e.id.split('/')[0] : '' });
     }
     if (i % 200 === 0) { const s = $('.scan-line span'); if (s) { s.textContent = s.dataset.text = `正在翻找书页… 已找到 ${books.size} 本`; } }
   }
@@ -2206,9 +2234,64 @@ async function indexAll() {
     }
   } finally { S.indexing = false; statSeen.clear(); renderStats(); }
 }
-async function openDirectory(dir, { writable = true } = {}) {
-  S.dir = dir; S.dirName = dir.name; S.writable = writable; S.source = 'fs'; S.pendingDir = null; S.files = null;
-  await idb.set('dir', dir);
+/* ---------- 书架来源：可添加多个，勾选决定是否启用 ---------- */
+const SRC_KEY = 'zhijian.srcs.v1';
+function newSrcId() { return 's' + (++S.srcSeq) + '-' + Math.random().toString(36).slice(2, 5); }
+/* 第一个目录来源拿到空前缀，保持旧书籍 id 不变（老进度不丢）；后来的一律用「文件夹名/」前缀避免重名冲突 */
+function allocPrefix(name) {
+  const used = new Set(S.srcs.map((s) => s.prefix));
+  if (!used.has('')) return '';
+  let p = name + '/', n = 2;
+  while (used.has(p)) p = name + '#' + (n++) + '/';
+  return p;
+}
+const srcById = (id) => S.srcs.find((s) => s.id === id);
+const activeSrcs = () => S.srcs.filter((s) => s.enabled);
+const primarySrc = () => S.srcs.find((s) => s.kind === 'dir' && s.prefix === '');
+function syncPrimary() {
+  const main = primarySrc();
+  const dirOk = main && main.handle && !main.needsAuth;
+  S.dir = dirOk ? main.handle : null;
+  S.dirName = main ? main.name : '';
+  S.writable = !!(main && main.writable && !main.needsAuth);
+  const files = S.srcs.filter((s) => s.kind === 'files' && s.files);
+  if (dirOk || main) { S.source = 'fs'; S.files = null; }
+  else if (files.length) { S.source = 'files'; S.files = files.flatMap((s) => s.files); }
+  else { S.source = null; S.files = null; }
+  $('#src-chip').hidden = !S.srcs.length;
+}
+async function saveSrcs() {
+  const plain = S.srcs.filter((s) => s.kind === 'dir').map((s) => ({ id: s.id, kind: 'dir', name: s.name, handle: s.handle, enabled: s.enabled, writable: !!s.writable, prefix: s.prefix }));
+  try { await idb.set(SRC_KEY, plain); } catch (e) { /* 句柄不可持久化时不影响本次使用 */ }
+}
+async function addDirSource(dir, { writable = false } = {}) {
+  let same = null;
+  for (const s of S.srcs) {
+    if (s.kind !== 'dir' || !s.handle) continue;
+    try { if (s.handle.isSameEntry && await s.handle.isSameEntry(dir)) { same = s; break; } } catch (e) { /* 旧句柄失效 */ }
+  }
+  if (same) { same.handle = dir; same.enabled = true; same.writable = writable || same.writable; same.needsAuth = false; }
+  else S.srcs.push({ id: newSrcId(), kind: 'dir', name: dir.name || '文件夹', handle: dir, enabled: true, writable, prefix: allocPrefix(dir.name || '文件夹') });
+  S.pendingDir = null;
+  syncPrimary(); await saveSrcs();
+  await loadConfig(); applySettings(); applyShelfTheme();
+  await scan();
+}
+/* 兼容旧调用：现在等同于「添加一个目录来源」 */
+async function openDirectory(dir, opts = {}) { return addDirSource(dir, opts); }
+async function addFilesSource(files) {
+  // 已有一个「文件」来源时并入它，避免每加一本书就多出一行；不同批仍可整组勾选
+  const group = S.srcs.find((s) => s.kind === 'files' && s.enabled && s.files);
+  if (group) {
+    for (const f of files) {
+      const i = group.files.findIndex((g) => g.name === f.name);
+      if (i >= 0) group.files[i] = f; else group.files.push(f);
+    }
+    group.name = (MOBILE ? '导入的 ' : '拖入的 ') + group.files.length + ' 个文件';
+  } else {
+    S.srcs.push({ id: newSrcId(), kind: 'files', name: (MOBILE ? '导入的 ' : '拖入的 ') + files.length + ' 个文件', files, enabled: true, writable: false, prefix: '' });
+  }
+  syncPrimary();
   await loadConfig(); applySettings(); applyShelfTheme();
   await scan();
 }
@@ -2225,23 +2308,23 @@ async function pickFolder() {
     catch (e2) { if (e2 && e2.name === 'AbortError') return; Toast.show('无法打开文件夹：' + (e2.message || e2.name), { icon: 'info' }); return; }
   }
   let writable = false; try { writable = (await dir.queryPermission({ mode: 'readwrite' })) === 'granted'; } catch (e) { /* ignore */ }
-  await openDirectory(dir, { writable });
+  const before = S.srcs.filter((s) => s.kind === 'dir').length;
+  await addDirSource(dir, { writable });
+  Toast.show(before ? `已添加文件夹「${dir.name}」` : `书架已连上「${dir.name}」`, { icon: 'folder' });
   if (!writable) Toast.show('文件夹为只读，进度将暂存在浏览器里', { icon: 'info' });
 }
 async function reauth() {
-  const dir = S.pendingDir; if (!dir) return;
+  const dir = S.pendingDir || (primarySrc() && primarySrc().handle); if (!dir) return;
   try {
     let p = await dir.requestPermission({ mode: 'readwrite' });
     if (p !== 'granted') p = (await dir.requestPermission({ mode: 'read' })) === 'granted' ? 'read' : p;
-    if (p === 'granted') await openDirectory(dir, { writable: true });
-    else if (p === 'read') await openDirectory(dir, { writable: false });
+    if (p === 'granted') await addDirSource(dir, { writable: true });
+    else if (p === 'read') await addDirSource(dir, { writable: false });
     else Toast.show('未获得授权', { icon: 'info' });
   } catch (e) { Toast.show('授权失败：' + (e.message || e.name), { icon: 'info' }); }
 }
 async function useFilesSource(files) {
-  S.source = 'files'; S.files = files; S.dir = null; S.dirName = ''; S.pendingDir = null; S.writable = false;
-  await loadConfig(); applySettings(); applyShelfTheme();
-  await scan();
+  await addFilesSource(files);
   Toast.show(`已导入 ${files.length} 个 txt 文件`, { icon: 'book' });
 }
 async function handleDrop(dt) {
@@ -2276,7 +2359,7 @@ function bookMenu(b, anchor) {
     { label: '从头开始读', icon: 'rotate', onClick: () => { const cc = bookCfg(b.id); cc.progress = null; cc.percent = 0; cc.finished = false; Store.schedule(); Reader.open(b, { c: 0, o: 0 }); } },
     '-',
     { label: '清除本书进度', icon: 'trash', danger: true, onClick: () => { delete S.cfg.books[b.id]; S.cfg.lastBook === b.id && (S.cfg.lastBook = null); Store.schedule(); renderShelf(); Toast.show('已清除「' + b.title + '」的进度'); } },
-    ...(S.source === 'files' ? [{ label: '移出书架', icon: 'x', danger: true, onClick: () => { S.files = S.files.filter((f) => 'file:' + f.name !== b.id); delete S.cfg.books[b.id]; Store.schedule(); scan(); } }] : []),
+    ...(!b.handle && S.srcs.some((s) => s.kind === 'files') ? [{ label: '移出书架', icon: 'x', danger: true, onClick: () => { for (const s of S.srcs) if (s.kind === 'files' && s.files) { s.files = s.files.filter((f) => s.prefix + 'file:' + f.name !== b.id); s.name = (MOBILE ? '导入的 ' : '拖入的 ') + s.files.length + ' 个文件'; } syncPrimary(); delete S.cfg.books[b.id]; Store.schedule(); scan(); } }] : []),
   ]);
 }
 function showDetail(b) {
@@ -2296,6 +2379,17 @@ function showDetail(b) {
   act('clear', () => { delete S.cfg.books[b.id]; Store.schedule(); Modal.close(); renderShelf(); Toast.show('已清除进度'); });
   act('close', () => Modal.close());
 }
+function srcRowHTML(s) {
+  const desc = s.kind === 'dir'
+    ? (s.prefix === '' ? (s.writable ? '进度保存在这里的「' + CONFIG_NAME + '」' : '只读，进度暂存在浏览器') : (s.writable ? '可写文件夹' : '只读文件夹'))
+    : (s.files ? s.files.slice(0, 2).map((f) => f.name.replace(/\.txt$/i, '')).join('、') + (s.files.length > 2 ? ` 等 ${s.files.length} 本` : '') + ' · 进度暂存浏览器' : '需要重新导入文件');
+  return `<div class="set-item src-row${s.enabled ? '' : ' is-off'}">
+    <input type="checkbox" class="src-ck" data-src-on="${s.id}"${s.enabled ? ' checked' : ''} aria-label="启用 ${esc(s.name)}">
+    <div class="set-item-text"><b>${esc(s.name)}${s.prefix === '' && s.kind === 'dir' ? ' <span class="src-badge">主</span>' : ''}</b><span>${desc}${s.needsAuth ? ' · 需要重新授权' : ''}</span></div>
+    ${s.needsAuth && s.handle ? `<button class="btn btn--sm" data-src-auth="${s.id}">授权</button>` : ''}
+    <button class="btn btn--sm btn--ghost" data-src-rm="${s.id}">移除</button>
+  </div>`;
+}
 function showSettings() {
   const sh = S.cfg.shelf;
   const rows = [
@@ -2305,10 +2399,13 @@ function showSettings() {
     title: '设置',
     body: `
     <h4>书架来源</h4>
-    <div class="set-list">
-      <div class="set-item">${ic('folder')}<div class="set-item-text"><b>${S.dir ? esc(S.dirName) : S.source === 'files' ? (MOBILE ? '导入的 ' : '拖入的 ') + S.files.length + ' 个文件' : '尚未选择'}</b><span>${S.source === 'fs' ? (S.writable ? '文件夹可写，进度保存在文件夹里的「' + CONFIG_NAME + '」' : '文件夹只读，进度暂存在浏览器') : '进度暂存在浏览器里，可导出备份'}</span></div><button class="btn btn--sm" data-act="pick">${ic('folder-open')} 更换</button></div>
-      <div class="set-item">${ic('refresh')}<div class="set-item-text"><b>重新扫描</b><span>文件夹里新增或删除了 txt 时使用</span></div><button class="btn btn--sm" data-act="rescan">扫描</button></div>
+    <div class="set-list">${S.srcs.length ? S.srcs.map(srcRowHTML).join('') : `<div class="set-item"><div class="set-item-text"><b>还没有来源</b><span>添加一个放着 txt 的文件夹，或直接导入文件</span></div></div>`}</div>
+    <div class="src-acts">
+      <button class="btn btn--sm" data-act="pick">${ic('folder-open')} 添加文件夹</button>
+      <button class="btn btn--sm btn--ghost" data-act="pick-files">${ic('upload')} 添加文件</button>
+      <button class="btn btn--sm btn--ghost" data-act="rescan">${ic('refresh')} 重新扫描</button>
     </div>
+    <p class="src-hint">勾选的来源才会出现在书架上；取消勾选只是暂时不看，不会动硬盘里的文件。</p>
     <h4>外观与排序</h4>
     <div class="set-list">
       <div class="set-item">${ic('sun')}<div class="set-item-text"><b>书架外观</b><span>阅读器内的背景在阅读时单独设置</span></div>
@@ -2335,7 +2432,32 @@ function showSettings() {
   $('#set-sort').onchange = (e) => { sh.sort = e.target.value; Store.schedule(); renderShelf(); };
   const act = (name, fn) => $$(`[data-act="${name}"]`, $('#modal')).forEach((x) => (x.onclick = fn));
   act('pick', () => { Modal.close(); pickFolder(); });
+  act('pick-files', () => { Modal.close(); pickFiles(); });
   act('rescan', () => { Modal.close(); scan(); });
+  $$('[data-src-on]', $('#modal')).forEach((el) => (el.onchange = async () => {
+    const s = srcById(el.dataset.srcOn); if (!s) return;
+    s.enabled = el.checked;
+    el.closest('.src-row').classList.toggle('is-off', !s.enabled);
+    syncPrimary(); await saveSrcs(); await loadConfig(); await scan();
+  }));
+  $$('[data-src-rm]', $('#modal')).forEach((el) => (el.onclick = async () => {
+    const s = srcById(el.dataset.srcRm); if (!s) return;
+    S.srcs = S.srcs.filter((x) => x !== s);
+    syncPrimary(); await saveSrcs(); await loadConfig(); await scan();
+    Toast.show(`已移出来源「${s.name}」，书上的进度记录还留着`, { icon: 'info' });
+    showSettings();
+  }));
+  $$('[data-src-auth]', $('#modal')).forEach((el) => (el.onclick = async () => {
+    const s = srcById(el.dataset.srcAuth); if (!s || !s.handle) return;
+    try {
+      let p = await s.handle.requestPermission({ mode: 'readwrite' });
+      const rw = p === 'granted';
+      if (!rw) p = await s.handle.requestPermission({ mode: 'read' });
+      if (p !== 'granted') { Toast.show('未获得授权', { icon: 'info' }); return; }
+      s.writable = rw;
+      s.needsAuth = false; syncPrimary(); await saveSrcs(); await loadConfig(); await scan(); showSettings();
+    } catch (e) { Toast.show('授权失败：' + (e.message || e.name), { icon: 'info' }); }
+  }));
   act('export', exportConfig);
   act('import', () => $('#file-import').click());
   act('wipe', () => {
@@ -2424,7 +2546,7 @@ function sortMenu() {
 function bindShelf() {
   const wrap = $('#wrap');
   wrap.addEventListener('click', (e) => {
-    const act = e.target.closest('[data-act]'); if (act) { const a = act.dataset.act; if (a === 'pick') pickFolder(); else if (a === 'pick-ro') pickReadOnly(); else if (a === 'rescan') scan(); else if (a === 'reauth') reauth(); return; }
+    const act = e.target.closest('[data-act]'); if (act) { const a = act.dataset.act; if (a === 'pick') pickFolder(); else if (a === 'pick-files') pickFiles(); else if (a === 'pick-ro') pickReadOnly(); else if (a === 'rescan') scan(); else if (a === 'reauth') reauth(); return; }
     const fav = e.target.closest('.book-fav'); if (fav) { const b = S.books.get(fav.closest('[data-id]').dataset.id); e.stopPropagation(); toggleFav(b, fav); return; }
     const rfav = e.target.closest('.row-fav'); if (rfav) { const b = S.books.get(rfav.closest('[data-id]').dataset.id); e.stopPropagation(); const c = bookCfg(b.id); c.favorite = !c.favorite; Store.schedule(); renderShelf(); return; }
     const more = e.target.closest('.book-more'); if (more) { e.stopPropagation(); bookMenu(S.books.get(more.closest('[data-id]').dataset.id), more); return; }
@@ -3112,20 +3234,31 @@ const Reader = {
   window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#modal').hidden) Modal.close(); });
   initTooltips(); Reader.bind(); bindShelf();
   applyShelfTheme();
-  const saved = await idb.get('dir');
-  if (saved) {
-    let p = 'prompt'; try { p = await saved.queryPermission({ mode: 'readwrite' }); if (p !== 'granted') p = (await saved.queryPermission({ mode: 'read' })) === 'granted' ? 'read' : 'prompt'; } catch (e) { /* ignore */ }
-    if (p === 'granted') { S.dir = saved; S.dirName = saved.name; S.writable = true; S.source = 'fs'; }
-    else if (p === 'read') { S.dir = saved; S.dirName = saved.name; S.writable = false; S.source = 'fs'; }
-    else S.pendingDir = saved;
+  // 恢复书架来源：优先读新结构（可多个），没有则迁移旧的单目录记录
+  const savedSrcs = await idb.get(SRC_KEY);
+  if (Array.isArray(savedSrcs)) {
+    for (const s of savedSrcs) {
+      S.srcs.push({ id: s.id || newSrcId(), kind: 'dir', name: s.name || '文件夹', handle: s.handle, enabled: s.enabled !== false, writable: !!s.writable, prefix: s.prefix || '' });
+    }
+  } else {
+    const legacy = await idb.get('dir');
+    if (legacy) S.srcs.push({ id: newSrcId(), kind: 'dir', name: legacy.name || '文件夹', handle: legacy, enabled: true, writable: true, prefix: '' });
   }
+  for (const s of S.srcs) {
+    if (!s.handle) { s.needsAuth = true; continue; }
+    let p = 'prompt';
+    try { p = await s.handle.queryPermission({ mode: s.writable ? 'readwrite' : 'read' }); if (p !== 'granted') p = (await s.handle.queryPermission({ mode: 'read' })) === 'granted' ? 'read' : p; } catch (e) { /* ignore */ }
+    if (p === 'granted' || p === 'read') { s.needsAuth = false; s.writable = p === 'granted'; }
+    else { s.needsAuth = true; if (s.prefix === '') S.pendingDir = s.handle; }
+  }
+  syncPrimary();
   await loadConfig(); applySettings();
   applyVersion(); syncVersion();
   $('#search-input').value = ''; S.query = '';
-  if (S.dir) await scan(); else renderShelf();
+  if (S.srcs.length) await scan(); else renderShelf();
   filterTabs.set(S.cfg.shelf.filter, false, false);
   // 调试/自动化入口：window.Zhijian
-  window.Zhijian = { S, Lib, Reader, scan, useFilesSource, openDirectory };
+  window.Zhijian = { S, Lib, Reader, scan, useFilesSource, openDirectory, addDirSource, addFilesSource, saveSrcs, syncPrimary };
 })();
 })();
 </script>
