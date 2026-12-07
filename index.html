@@ -1001,7 +1001,7 @@ html[data-mode="dark"] .layer-backdrop { background: rgb(0 0 0 / .55); }
   column-width: var(--rd-pw, 800px); column-gap: var(--rd-gap); column-fill: auto;
   transform: translateX(var(--rd-tx, 0px));
   transition: transform var(--page-slide-dur) var(--page-slide-ease);
-  will-change: transform;
+  /* 不给整章（可能几十万字、上千列）提升为合成层：面积太大反而让拖动/翻页更卡 */
   text-align: justify; text-justify: inter-character; line-break: strict; word-break: normal; overflow-wrap: break-word;
   font-kerning: normal;
 }
@@ -2520,7 +2520,7 @@ const Reader = {
     }
     const end = document.createElement('div'); end.className = 'rd-end'; end.textContent = ci < chs.length - 1 ? '本章完' : (chs.length > 1 ? '全书完' : '完'); frag.appendChild(end);
     if (ci < chs.length - 1) { const nx = document.createElement('button'); nx.className = 'rd-next'; const nt = chs[ci + 1].title; nx.textContent = '下一章：' + (nt.length > 16 ? nt.slice(0, 16) + '…' : nt); nx.addEventListener('click', (e) => { e.stopPropagation(); R.loadChapter(ci + 1, 0); }); frag.appendChild(nx); }
-    flow.replaceChildren(frag); flow.style.setProperty('--rd-tx', '0px');
+    flow.replaceChildren(frag); R.setTx(0);
     R.paras = paras;
     const c = bookCfg(R.book.id); c.lastChapterTitle = ch.title;
     await new Promise((r) => requestAnimationFrame(r));
@@ -2580,10 +2580,13 @@ const Reader = {
     else { R.page = clamp(R.offsetPage(off), 0, R.pages - 1); R.offset = R.pageStart(R.page); R.applyPage(instant); }
     R.updateUI(); R.savePos();
   },
+  /* 直接写 inline transform：改 --rd-tx 会让整棵 flow 子树（几千个节点）重算样式，
+     长章节拖动时每次 pointermove 都卡一下 */
+  setTx(px) { const f = $('#r-flow'); if (f) f.style.transform = 'translateX(' + px + 'px)'; },
   applyPage(instant) {
     const R = this; const flow = $('#r-flow'); const tx = -R.page * R.step;
-    if (instant || reduceMotion.matches) { flow.classList.add('no-anim'); flow.style.setProperty('--rd-tx', tx + 'px'); void flow.offsetWidth; flow.classList.remove('no-anim'); }
-    else flow.style.setProperty('--rd-tx', tx + 'px');
+    if (instant || reduceMotion.matches) { flow.classList.add('no-anim'); R.setTx(tx); void flow.offsetWidth; flow.classList.remove('no-anim'); }
+    else R.setTx(tx);
     R.updateUI();
   },
 
@@ -2986,7 +2989,7 @@ const Reader = {
       const d = R.drag; if (!d) return; const dx = e.clientX - d.x, dy = e.clientY - d.y;
       if (R.mode() !== 'page' || !d.draggable) return;
       if (!d.moved && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) * 1.2) { d.moved = true; flow.classList.add('no-anim'); getSelection().removeAllRanges(); R.hideSel(); }
-      if (d.moved) { const lim = R.step * 0.6; const off = (R.page === 0 && dx > 0) || (R.page >= R.pages - 1 && dx < 0) ? dx * 0.25 : dx; flow.style.setProperty('--rd-tx', (-R.page * R.step + clamp(off, -lim, lim)) + 'px'); }
+      if (d.moved) { const lim = R.step * 0.6; const off = (R.page === 0 && dx > 0) || (R.page >= R.pages - 1 && dx < 0) ? dx * 0.25 : dx; R.setTx(-R.page * R.step + clamp(off, -lim, lim)); }
     });
     const endDrag = (e) => {
       const d = R.drag; if (!d) return; R.drag = null;
