@@ -703,6 +703,7 @@ html[data-mode="dark"] .layer-backdrop { background: rgb(0 0 0 / .55); }
 
 /* 全书架检索 */
 .fs { margin-bottom: 20px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--shadow-1); overflow: hidden; }
+.fs--after { margin: 24px 0 0; }
 .fs-head { display: flex; align-items: center; gap: 10px; padding: 12px 18px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
 .fs-eyebrow { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; letter-spacing: .12em; color: var(--accent); }
 .fs-eyebrow .ic { width: 13px; height: 13px; }
@@ -1783,7 +1784,7 @@ function fsPaint(delay) {
 }
 function fsPaintNow() { clearTimeout(fsPaintTimer); fsPaintTimer = 0; fsRender(); }
 
-function fsHTML() { return S.fs.q.length >= FS_MIN ? `<div class="fs" id="fs-panel">${fsInner()}</div>` : ''; }
+function fsHTML(after) { return S.fs.q.length >= FS_MIN ? `<div class="fs${after ? ' fs--after' : ''}" id="fs-panel">${fsInner()}</div>` : ''; }
 function fsInner() {
   const F = S.fs, q = F.q;
   if (!q || q.length < FS_MIN) return '';
@@ -1803,7 +1804,7 @@ function fsInner() {
     const nameHit = [...S.books.values()].some((b) => (b.title + ' ' + b.name + ' ' + (((S.cfg.books[b.id] || {}).meta || {}).author || '')).toLowerCase().includes(lq));
     body = `<div class="fs-none">${F.status === 'running' || F.status === 'idle'
       ? `<span class="t-shimmer" data-text="正在检索…">正在检索…</span>`
-      : `${ic('search')}全文里没有「${esc(q)}」${nameHit ? '<span style="color:var(--muted)">，下方是按书名 / 作者匹配的书</span>' : ''}`}</div>`;
+      : `${ic('search')}全文里没有「${esc(q)}」${nameHit ? '<span style="color:var(--muted)">，上方是按书名 / 作者匹配的书</span>' : ''}`}</div>`;
   } else {
     body = `<div class="fs-list">${books.map((bk) => fsBookInner(bk)).join('')}</div><div class="fs-foot">点任意一条直接跳到原文，关键词会留在正文里高亮</div>`;
   }
@@ -1947,7 +1948,13 @@ function renderStats() {
   const sig = data.map((d) => d.key + ':' + d.unit).join('|');
   if (host.dataset.sig !== sig) {
     host.dataset.sig = sig; statSeen.clear();
-    host.innerHTML = data.map((d) => `<div class="stat" data-k="${d.key}"><span class="stat-v"><span class="stat-num">${d.render(d.v * 1.7 + 24)}</span></span><span class="stat-k">${d.unit}</span></div>`).join('');
+    host.innerHTML = data.map((d) => `<div class="stat" data-k="${d.key}"><span class="stat-v"><span class="stat-num">${d.render(d.v)}</span></span><span class="stat-k">${d.unit}</span></div>`).join('');
+    // 先按终值量一次宽度并锁定，再从 0 起滚——否则位数从 1 变到 5 会让整行左右跳
+    for (const d of data) {
+      const el = $(`.stat[data-k="${d.key}"] .stat-num`, host); if (!el) continue;
+      el.parentElement.style.minWidth = Math.ceil(el.getBoundingClientRect().width) + 'px';
+      el.textContent = d.render(0);
+    }
   }
   for (const d of data) {
     const el = $(`.stat[data-k="${d.key}"] .stat-num`, host); if (!el) continue;
@@ -1957,8 +1964,8 @@ function renderStats() {
     const same = prev !== undefined && Math.abs(prev - d.v) < (Math.abs(d.v) >= 100 ? 0.5 : 1e-6);
     if (same) { el.textContent = d.render(d.v); continue; }
     statSeen.set(d.key, d.v);
-    // 首次出现：从更大的数滚下来；后续变化：从上一个值滚到新值
-    const from = prev === undefined ? d.v * 1.7 + 24 : prev;
+    // 首次出现：从 0 滚上来；后续变化：从上一个值滚到新值
+    const from = prev === undefined ? 0 : prev;
     animateNum(el, from, d.v, d.render);
   }
 }
@@ -2004,9 +2011,10 @@ function renderShelf() {
   let html = '';
   if (S.pendingDir) html += `<div class="banner">${ic('info')}<span>上次打开的「<b>${esc(S.pendingDir.name)}</b>」需要重新授权才能访问。</span><div class="spacer"></div><button class="btn btn--sm" data-act="reauth">${ic('folder-open')} 继续使用</button></div>`;
   if (last && sh.filter === 'all' && !S.query) html += resumeHTML(last);
-  const fsHtml = fsHTML();
-  if (fsHtml) html += fsHtml;
+  const fsHtml = fsHTML(true);
+  // 先给「书名 / 作者」命中的书，全文检索结果排在其后
   if (list.length) html += sh.view === 'grid' ? `<div class="grid">${list.map(cardHTML).join('')}</div>` : listHTML(list);
+  if (fsHtml) html += fsHtml;
   if (!list.length && !fsHtml) html += emptyHTML('没有找到符合条件的书', S.query.trim().length === 1 ? '书名和作者里没有这个字；全文检索请至少输入两个字。' : '换个关键词，或切换筛选条件。');
   wrap.innerHTML = html;
   if (sh.view === 'grid') $$('.t-stagger', wrap).forEach((b) => b.classList.add('is-shown'));
