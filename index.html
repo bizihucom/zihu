@@ -814,6 +814,9 @@ html[data-mode="dark"] .layer-backdrop { background: rgb(0 0 0 / .55); }
   font-size: 11px; font-variant-numeric: tabular-nums; background: rgb(0 0 0 / .38); backdrop-filter: blur(6px); letter-spacing: .04em;
 }
 .cover-tag--done { background: color-mix(in oklch, var(--accent) 80%, black); color: #fff; }
+.cover-tag--warn { background: color-mix(in oklch, var(--ink-2) 55%, transparent); color: #fff; letter-spacing: 0; }
+.book.is-broken .cover, .row.is-broken .row-cover { filter: grayscale(.85) opacity(.5); }
+.book.is-broken .book-title, .row.is-broken .row-title { color: var(--muted); }
 .book-cover { position: relative; aspect-ratio: 3 / 4; margin-bottom: 12px; --lift: 0px; }
 .book:hover .book-cover { --lift: -6px; }
 .book-cover > .t-tilt-card, .resume .t-tilt-card { position: absolute; inset: 0; }
@@ -917,6 +920,8 @@ html[data-mode="dark"] .layer-backdrop { background: rgb(0 0 0 / .55); }
 }
 .banner .ic { color: var(--accent); }
 .banner b { color: var(--ink); font-weight: 500; }
+.banner--warn { background: color-mix(in oklch, var(--ink-2) 8%, transparent); border-color: var(--line); }
+.banner--warn .ic { color: var(--ink-2); }
 
 /* 拖放遮罩 */
 .drop {
@@ -1764,7 +1769,7 @@ const MARGINS = [{ name: '窄', px: 36 }, { name: '适中', px: 72 }, { name: '�
 const S = {
   cfg: JSON.parse(JSON.stringify(DEFAULTS)),
   books: new Map(), dir: null, dirName: '', pendingDir: null, writable: false, source: null, files: null,
-  srcs: [], srcSeq: 0,
+  srcs: [], srcSeq: 0, filesSaved: true, broken: 0,
   query: '', scanning: false, indexing: false, readTimer: 0,
   fs: { q: '', seq: 0, status: 'idle', running: false, done: 0, total: 0, hits: 0, skipped: 0, books: new Map(), expanded: new Set() },
 };
@@ -1907,7 +1912,8 @@ async function fsRun(q) {
     if (seq !== F.seq) return;
     const b = all[i];
     try {
-      if (b.size > FS_MAX_BYTES) F.skipped++;
+      if (b.broken) F.skipped++;
+      else if (b.size > FS_MAX_BYTES) F.skipped++;
       else {
         const d = await Lib.getContent(b);
         if (seq !== F.seq) return;
@@ -2002,19 +2008,20 @@ function filteredBooks() {
 }
 function bookMetaText(b) {
   const c = S.cfg.books[b.id] || {}, m = c.meta;
+  if (b.broken) return '原始文件已丢失';
   if (m && m.length) return `${fmt.num(m.chapters)} 章 · ${fmt.wan(m.length)}`;
   if (c.indexing) return `<span class="t-shimmer" data-text="正在索引…">正在索引…</span>`;
   return fmt.bytes(b.size);
 }
 function coverHTML(b, cls = '') {
   const st = bookState(b), pct = bookPct(b), c = S.cfg.books[b.id] || {};
-  const tag = st === 'done' ? '<span class="cover-tag cover-tag--done">读完</span>' : st === 'reading' ? `<span class="cover-tag">${Math.round(pct * 100)}%</span>` : '';
+  const tag = b.broken ? '<span class="cover-tag cover-tag--warn">待重导</span>' : st === 'done' ? '<span class="cover-tag cover-tag--done">读完</span>' : st === 'reading' ? `<span class="cover-tag">${Math.round(pct * 100)}%</span>` : '';
   const author = c.meta && c.meta.author ? esc(c.meta.author) : '';
   return `<div class="cover ${cls}" style="--c:var(--c${hashIdx(b.title, 8)});--ang:${[150, 165, 180, 195][hashIdx(b.title + 'x', 4) - 1]}deg" aria-hidden="true"><span class="cover-ghost">${esc(b.title[0] || '书')}</span><span class="cover-title">${esc(b.title)}</span>${author ? `<span class="cover-author">${author}</span>` : ''}${tag}</div>`;
 }
 function cardHTML(b, i) {
   const pct = bookPct(b), c = S.cfg.books[b.id] || {};
-  return `<article class="book" data-id="${esc(b.id)}" tabindex="0" role="button" aria-label="${esc(b.title)}" style="--i:${Math.min(i, 14)}">
+  return `<article class="book${b.broken ? ' is-broken' : ''}" data-id="${esc(b.id)}" tabindex="0" role="button" aria-label="${esc(b.title)}" style="--i:${Math.min(i, 14)}">
     <div class="book-cover t-tilt"><div class="t-tilt-card">${coverHTML(b)}<div class="t-tilt-glare"></div>
       <button class="book-fav t-like" data-liked="${!!c.favorite}" aria-label="收藏"><span class="t-like-icon"><svg class="ic t-like-heart" aria-hidden="true"><use href="#i-heart"/></svg></span><span class="t-like-particles"></span></button>
       <button class="book-more" aria-label="更多操作"><svg class="ic" aria-hidden="true"><use href="#i-more"/></svg></button>
@@ -2027,7 +2034,7 @@ function cardHTML(b, i) {
 function listHTML(list) {
   const rows = list.map((b, i) => {
     const pct = bookPct(b), st = bookState(b), c = S.cfg.books[b.id] || {};
-    return `<div class="row" data-id="${esc(b.id)}" tabindex="0" role="button" style="--i:${Math.min(i, 20)}">
+    return `<div class="row${b.broken ? ' is-broken' : ''}" data-id="${esc(b.id)}" tabindex="0" role="button" style="--i:${Math.min(i, 20)}">
       <div class="row-cover" style="--c:var(--c${hashIdx(b.title, 8)})">${esc(b.title[0] || '书')}</div>
       <div style="min-width:0"><div class="row-title">${esc(b.title)}</div><div class="row-sub">${c.meta && c.meta.author ? esc(c.meta.author) + ' · ' : ''}${bookMetaText(b)}</div></div>
       <div class="row-prog"><div class="bar"><i style="width:${(pct * 100).toFixed(1)}%"></i></div><span>${st === 'unread' ? '未读' : st === 'done' ? '读完' : Math.round(pct * 100) + '%'}</span></div>
@@ -2138,6 +2145,10 @@ function filterCounts() {
   return cnt;
 }
 let filterTabs = null, viewTabs = null;
+function brokenBannerHTML() {
+  if (!S.broken) return '';
+  return `<div class="banner banner--warn">${ic('info')}<span>有 <b>${S.broken}</b> 本书找不到原始文件了，进度和书签都还在——重新导入同名 txt 就能接着读。</span><div class="spacer"></div><button class="btn btn--sm" data-act="pick-files">${ic('upload')} 重新导入</button></div>`;
+}
 function renderShelf() {
   const wrap = $('#wrap'); const sh = S.cfg.shelf;
   if (filterTabs) { const cnt = filterCounts(); filterTabs.tabs.forEach((t) => { const [k] = FILTERS.find((f) => f[0] === t.dataset.val); $('.cnt', t).textContent = cnt[k] ?? ''; }); }
@@ -2156,7 +2167,8 @@ function renderShelf() {
   if (!S.books.size) {
     if (S.fs.seq || S.fs.books.size) fsReset('');
     wrap.innerHTML = (S.srcs.length ? emptyHTML('这个位置里没有 txt 文件', MOBILE ? '换一批文件，或点上面的按钮重新选择。' : '再添加一个文件夹，或者直接把 txt 拖进来。', `<button class="btn" data-act="pick">${ic('folder')} 添加文件夹</button> <button class="btn btn--ghost" data-act="pick-files">${ic('upload')} 添加文件</button> <button class="btn btn--ghost" data-act="rescan">${ic('refresh')} 重新扫描</button>`) : heroHTML())
-      + (S.pendingDir ? `<div class="banner">${ic('info')}<span>上次打开的「<b>${esc(S.pendingDir.name)}</b>」需要重新授权才能访问。</span><div class="spacer"></div><button class="btn btn--sm" data-act="reauth">${ic('folder-open')} 继续使用</button><button class="btn btn--sm btn--ghost" data-act="pick">换个位置</button></div>` : '');
+      + (S.pendingDir ? `<div class="banner">${ic('info')}<span>上次打开的「<b>${esc(S.pendingDir.name)}</b>」需要重新授权才能访问。</span><div class="spacer"></div><button class="btn btn--sm" data-act="reauth">${ic('folder-open')} 继续使用</button><button class="btn btn--sm btn--ghost" data-act="pick">换个位置</button></div>` : '')
+      + brokenBannerHTML();
     requestAnimationFrame(() => requestAnimationFrame(() => $('#hero-text')?.classList.add('is-shown')));
     return;
   }
@@ -2164,7 +2176,8 @@ function renderShelf() {
   const last = S.cfg.lastBook && S.books.get(S.cfg.lastBook);
   let html = '';
   if (S.pendingDir) html += `<div class="banner">${ic('info')}<span>上次打开的「<b>${esc(S.pendingDir.name)}</b>」需要重新授权才能访问。</span><div class="spacer"></div><button class="btn btn--sm" data-act="reauth">${ic('folder-open')} 继续使用</button></div>`;
-  if (last && sh.filter === 'all' && !S.query) html += resumeHTML(last);
+  html += brokenBannerHTML();
+  if (last && !last.broken && sh.filter === 'all' && !S.query) html += resumeHTML(last);
   const fsHtml = fsHTML(true);
   // 先给「书名 / 作者」命中的书，全文检索结果排在其后
   if (list.length) html += sh.view === 'grid' ? `<div class="grid">${list.map(cardHTML).join('')}</div>` : listHTML(list);
@@ -2201,15 +2214,30 @@ async function scan() {
   const books = new Map(); const seen = new Set();
   for (let i = 0; i < entries.length; i += 40) {
     const batch = entries.slice(i, i + 40);
-    const infos = await Promise.all(batch.map(async (e) => { try { const f = e.handle ? await e.handle.getFile() : e.file; return { e, size: f.size, mtime: f.lastModified }; } catch (err) { return null; } }));
+    const infos = await Promise.all(batch.map(async (e) => {
+      try {
+        const f = e.handle ? await e.handle.getFile() : e.file;
+        // 文件来源可能只剩一条失效引用（原文件被移动 / 删除 / 临时副本被回收）：
+        // 真读 1 个字节，只有抛错才判为坏书，避免误伤正常文件。
+        if (!e.handle) await f.slice(0, 1).arrayBuffer();
+        return { e, size: f.size, mtime: f.lastModified };
+      } catch (err) { return { e, broken: true }; }
+    }));
     for (const it of infos) {
-      if (!it) continue; const key = it.e.id; if (seen.has(key)) continue; seen.add(key);
-      books.set(key, { id: key, name: it.e.name, title: cleanTitle(it.e.name), size: it.size, mtime: it.mtime, handle: it.e.handle, file: it.e.file, src: it.e.id.includes('/') ? it.e.id.split('/')[0] : '' });
+      const key = it.e.id; if (seen.has(key)) continue; seen.add(key);
+      const srcName = key.includes('/') ? key.split('/')[0] : '';
+      if (it.broken) {
+        const prev = S.cfg.books[key] || {};
+        books.set(key, { id: key, name: it.e.name, title: cleanTitle(it.e.name), size: prev.size || 0, mtime: 0, handle: it.e.handle, file: it.e.file, broken: true, src: srcName });
+        continue;
+      }
+      books.set(key, { id: key, name: it.e.name, title: cleanTitle(it.e.name), size: it.size, mtime: it.mtime, handle: it.e.handle, file: it.e.file, src: srcName });
     }
     if (i % 200 === 0) { const s = $('.scan-line span'); if (s) { s.textContent = s.dataset.text = `正在翻找书页… 已找到 ${books.size} 本`; } }
   }
-  for (const b of books.values()) { const c = bookCfg(b.id); if (c.size && c.size !== b.size) { c.indexing = true; delete c.meta; } c.size = b.size; }
+  for (const b of books.values()) { const c = bookCfg(b.id); if (b.broken) continue; if (c.size && c.size !== b.size) { c.indexing = true; delete c.meta; } c.size = b.size; }
   S.books = books; S.scanning = false;
+  S.broken = [...books.values()].filter((b) => b.broken).length;
   if (S.cfg.lastBook && !books.has(S.cfg.lastBook)) S.cfg.lastBook = null;
   renderShelf(); Store.schedule();
   indexAll();
@@ -2218,6 +2246,7 @@ async function indexAll() {
   if (S.indexing) return; S.indexing = true;
   try {
     for (const b of S.books.values()) {
+      if (b.broken) continue;   // 读不到的书不要动它的元信息，重新导入后再索引
       const c = S.cfg.books[b.id];
       if (c.meta && c.meta.length && !c.indexing) continue;
       if (!S.books.has(b.id)) continue;
@@ -2236,6 +2265,7 @@ async function indexAll() {
 }
 /* ---------- 书架来源：可添加多个，勾选决定是否启用 ---------- */
 const SRC_KEY = 'zhijian.srcs.v1';
+const FILES_KEY = 'zhijian.filesrcs.v1';   // 文件来源（File 对象）单独存一份
 function newSrcId() { return 's' + (++S.srcSeq) + '-' + Math.random().toString(36).slice(2, 5); }
 /* 第一个目录来源拿到空前缀，保持旧书籍 id 不变（老进度不丢）；后来的一律用「文件夹名/」前缀避免重名冲突 */
 function allocPrefix(name) {
@@ -2263,6 +2293,12 @@ function syncPrimary() {
 async function saveSrcs() {
   const plain = S.srcs.filter((s) => s.kind === 'dir').map((s) => ({ id: s.id, kind: 'dir', name: s.name, handle: s.handle, enabled: s.enabled, writable: !!s.writable, prefix: s.prefix }));
   try { await idb.set(SRC_KEY, plain); } catch (e) { /* 句柄不可持久化时不影响本次使用 */ }
+  // 文件来源：把 File 对象直接交给浏览器保存（IndexedDB 走结构化克隆）。
+  // 能不能在下次打开时读回来，取决于浏览器是复制内容还是只记路径——读不回的会在
+  // scan() 里标成 broken，由书架横幅引导重新导入，不会静默消失。
+  const files = S.srcs.filter((s) => s.kind === 'files' && s.files && s.files.length)
+    .map((s) => ({ id: s.id, name: s.name, enabled: s.enabled, prefix: s.prefix, files: s.files.map((f) => ({ name: f.name, file: f.file })) }));
+  S.filesSaved = await idb.set(FILES_KEY, files);   // [] 也要写，避免删掉来源后残留
 }
 async function addDirSource(dir, { writable = false } = {}) {
   let same = null;
@@ -2292,6 +2328,7 @@ async function addFilesSource(files) {
     S.srcs.push({ id: newSrcId(), kind: 'files', name: (MOBILE ? '导入的 ' : '拖入的 ') + files.length + ' 个文件', files, enabled: true, writable: false, prefix: '' });
   }
   syncPrimary();
+  await saveSrcs();
   await loadConfig(); applySettings(); applyShelfTheme();
   await scan();
 }
@@ -2326,6 +2363,10 @@ async function reauth() {
 async function useFilesSource(files) {
   await addFilesSource(files);
   Toast.show(`已导入 ${files.length} 个 txt 文件`, { icon: 'book' });
+  // 文件来源只有 File 引用、没有目录句柄：先说清能不能记住，再提醒别动原文件
+  if (S.source === 'files') {
+    setTimeout(() => Toast.show(S.filesSaved ? '书单已记住；请勿移动或删除 txt 原件，否则要重新导入' : '这个浏览器记不住文件列表，下次打开需要重新导入', { icon: 'info' }), 1500);
+  }
 }
 async function handleDrop(dt) {
   const items = [...dt.items]; const files = []; const dup = new Set();
@@ -2359,7 +2400,7 @@ function bookMenu(b, anchor) {
     { label: '从头开始读', icon: 'rotate', onClick: () => { const cc = bookCfg(b.id); cc.progress = null; cc.percent = 0; cc.finished = false; Store.schedule(); Reader.open(b, { c: 0, o: 0 }); } },
     '-',
     { label: '清除本书进度', icon: 'trash', danger: true, onClick: () => { delete S.cfg.books[b.id]; S.cfg.lastBook === b.id && (S.cfg.lastBook = null); Store.schedule(); renderShelf(); Toast.show('已清除「' + b.title + '」的进度'); } },
-    ...(!b.handle && S.srcs.some((s) => s.kind === 'files') ? [{ label: '移出书架', icon: 'x', danger: true, onClick: () => { for (const s of S.srcs) if (s.kind === 'files' && s.files) { s.files = s.files.filter((f) => s.prefix + 'file:' + f.name !== b.id); s.name = (MOBILE ? '导入的 ' : '拖入的 ') + s.files.length + ' 个文件'; } syncPrimary(); delete S.cfg.books[b.id]; Store.schedule(); scan(); } }] : []),
+    ...(!b.handle && S.srcs.some((s) => s.kind === 'files') ? [{ label: '移出书架', icon: 'x', danger: true, onClick: () => { for (const s of S.srcs) if (s.kind === 'files' && s.files) { s.files = s.files.filter((f) => s.prefix + 'file:' + f.name !== b.id); s.name = (MOBILE ? '导入的 ' : '拖入的 ') + s.files.length + ' 个文件'; } syncPrimary(); saveSrcs(); delete S.cfg.books[b.id]; Store.schedule(); scan(); } }] : []),
   ]);
 }
 function showDetail(b) {
@@ -2552,6 +2593,7 @@ function bindShelf() {
     const more = e.target.closest('.book-more'); if (more) { e.stopPropagation(); bookMenu(S.books.get(more.closest('[data-id]').dataset.id), more); return; }
     const el = e.target.closest('[data-id]'); if (!el) return;
     const b = S.books.get(el.dataset.id); if (!b) return;
+    if (b.broken) { Toast.show('这本书的原始文件找不到了，重新导入同名 txt 就能接着上次读', { icon: 'info' }); pickFiles(); return; }
     const c = S.cfg.books[b.id];
     Reader.open(b, (c && c.progress) || { c: 0, o: 0 });
   });
@@ -3257,6 +3299,16 @@ const Reader = {
     try { p = await s.handle.queryPermission({ mode: s.writable ? 'readwrite' : 'read' }); if (p !== 'granted') p = (await s.handle.queryPermission({ mode: 'read' })) === 'granted' ? 'read' : p; } catch (e) { /* ignore */ }
     if (p === 'granted' || p === 'read') { s.needsAuth = false; s.writable = p === 'granted'; }
     else { s.needsAuth = true; if (s.prefix === '') S.pendingDir = s.handle; }
+  }
+  // 文件来源（手机端唯一可走的路）：把上次导入的 File 对象从 IndexedDB 读回来。
+  // 读不回来的由 scan() 标成 broken，书架用横幅引导重新导入，书不会凭空消失。
+  const savedFiles = await idb.get(FILES_KEY);
+  if (Array.isArray(savedFiles)) {
+    for (const s of savedFiles) {
+      const list = (s.files || []).filter((f) => f && f.file);
+      if (!list.length) continue;
+      S.srcs.push({ id: s.id || newSrcId(), kind: 'files', name: s.name || ((MOBILE ? '导入的 ' : '拖入的 ') + list.length + ' 个文件'), files: list, enabled: s.enabled !== false, writable: false, prefix: s.prefix || '' });
+    }
   }
   syncPrimary();
   await loadConfig(); applySettings();
