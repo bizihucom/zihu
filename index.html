@@ -1463,7 +1463,7 @@ html { -webkit-text-size-adjust: 100%; }
     <span class="sf-lead">纸湖是开源项目，源码与版本更新在</span>
     <span class="sf-lead-sm">开源项目 · 源码在</span>
     <a href="https://github.com/bizihucom/zihu" target="_blank" rel="noopener noreferrer">github.com/bizihucom/zihu</a>
-    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v1.1.4</a>
+    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v1.1.5</a>
   </footer>
 </div>
 
@@ -1732,7 +1732,7 @@ const IDENTITY_DEFAULTS = { seal: '纸', name: '纸湖', sub: '本地小说阅�
 /* ---------- 版本：跟随 GitHub 仓库的最新 tag ---------- */
 const REPO = 'bizihucom/zihu';
 const REPO_URL = 'https://github.com/' + REPO;
-const APP_VER = '1.1.4';   // 离线兜底；发新 tag 时同步这里的数字
+const APP_VER = '1.1.5';   // 离线兜底；发新 tag 时同步这里的数字
 let GH_TAG = '';
 const verText = () => GH_TAG || ('v' + APP_VER);
 const verHref = () => (GH_TAG ? `${REPO_URL}/releases/tag/${GH_TAG}` : `${REPO_URL}/releases`);
@@ -2907,8 +2907,9 @@ const Reader = {
     if (same) return;
     if (R.chromeOff) R.setChrome(false);
     R.panel = name; R.hideSel();
-    if (name === 'left') { R.renderLeft(); $('#r-panel-left').dataset.open = 'true'; }
-    else { R.renderSettings(); $('#r-panel-right').dataset.open = 'true'; }
+    // 先开门再渲染：即便面板内容渲染出错，也不会出现「按钮点了没反应、状态却已算作打开」的死锁
+    if (name === 'left') { $('#r-panel-left').dataset.open = 'true'; R.renderLeft(); }
+    else { $('#r-panel-right').dataset.open = 'true'; R.renderSettings(); }
   },
   closePanels() { const R = this; if (!R.panel) { $('#r-panel-left').dataset.open = 'false'; $('#r-panel-right').dataset.open = 'false'; return; }
     $('#r-panel-left').dataset.open = 'false'; $('#r-panel-right').dataset.open = 'false'; R.panel = null; },
@@ -3157,7 +3158,7 @@ const Reader = {
     $$('.fchip', body).forEach((b) => b.addEventListener('click', () => { s.font = b.dataset.f; R.applySettingChange(true); R.renderSettings(); }));
     const bindSeg = (id, fn) => $$('#' + id + ' button').forEach((b) => b.addEventListener('click', () => { $$('#' + id + ' button').forEach((x) => x.setAttribute('aria-pressed', 'false')); b.setAttribute('aria-pressed', 'true'); fn(b.dataset.v); }));
     bindSeg('margin', (v) => { s.margin = +v; upd(); }); bindSeg('mode', (v) => { s.mode = v; upd(); }); bindSeg('sleep', (v) => { R.setSleep(+v); R.renderSettings(); });
-    const bindToggle = (id, fn) => { const b = $('#' + id); b.addEventListener('click', () => { b.classList.add('is-init'); const on = b.dataset.on !== 'true'; b.dataset.on = on; fn(on); }); };
+    const bindToggle = (id, fn) => { const b = $('#' + id); if (!b) return; b.addEventListener('click', () => { b.classList.add('is-init'); const on = b.dataset.on !== 'true'; b.dataset.on = on; fn(on); }); };
     bindToggle('anim', (on) => { s.anim = on ? 'slide' : 'none'; applySettings(); Store.schedule(); }); bindToggle('wheel', (on) => { s.wheel = on; Store.schedule(); }); bindToggle('tap', (on) => { s.tapZone = on; Store.schedule(); });
     const voices = ('speechSynthesis' in window) ? speechSynthesis.getVoices() : [];
     const sel = $('#voice'); sel.innerHTML = `<option value="">自动（中文）</option>` + voices.map((v) => `<option value="${esc(v.name)}" ${v.name === s.ttsVoice ? 'selected' : ''}>${esc(v.name.replace(/Microsoft |Google /, ''))} · ${esc(v.lang)}</option>`).join('');
