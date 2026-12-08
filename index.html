@@ -15,6 +15,10 @@
 
   源码地址：https://github.com/bizihucom/zihu
   SPDX-License-Identifier: AGPL-3.0-only
+
+  第三方资源：界面图标（内联 SVG sprite，24×24 stroke 路径）取自
+  Lucide，ISC 许可，源自 Feather（MIT）。
+  https://lucide.dev · https://github.com/lucide-icons/lucide
 -->
 <html lang="zh-CN" data-mode="light">
 <head>
@@ -1480,7 +1484,7 @@ html { -webkit-text-size-adjust: 100%; }
     <span class="sf-lead">纸湖是开源项目（AGPL-3.0），源码与版本更新在</span>
     <span class="sf-lead-sm">AGPL-3.0 · 源码在</span>
     <a href="https://github.com/bizihucom/zihu" target="_blank" rel="noopener noreferrer">github.com/bizihucom/zihu</a>
-    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v1.1.6</a>
+    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v1.1.7</a>
   </footer>
 </div>
 
@@ -1749,7 +1753,7 @@ const IDENTITY_DEFAULTS = { seal: '纸', name: '纸湖', sub: '本地小说阅�
 /* ---------- 版本：跟随 GitHub 仓库的最新 tag ---------- */
 const REPO = 'bizihucom/zihu';
 const REPO_URL = 'https://github.com/' + REPO;
-const APP_VER = '1.1.6';   // 离线兜底；发新 tag 时同步这里的数字
+const APP_VER = '1.1.7';   // 离线兜底；发新 tag 时同步这里的数字
 let GH_TAG = '';
 const verText = () => GH_TAG || ('v' + APP_VER);
 const verHref = () => (GH_TAG ? `${REPO_URL}/releases/tag/${GH_TAG}` : `${REPO_URL}/releases`);

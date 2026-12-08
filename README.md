@@ -31,6 +31,12 @@
 
 `T` 目录 · `B` 书签 · `M` 书签与书摘 · `S` 排版设置 · `R` 朗读 · `A` 自动翻页 · `F` 全屏 · `空格` 翻页 · `Ctrl/⌘+F` 全文搜索 · `?` 快捷键说明 · `Esc` 逐层返回
 
+## 第三方资源
+
+界面图标为内联 SVG sprite，路径取自 [Lucide](https://lucide.dev)（ISC 许可，其本身源自 [Feather](https://feathericons.com)，MIT 许可）。版权归原作者所有，此处按原许可保留署名。
+
+除此之外没有任何第三方依赖：无框架、无 CDN、无外部字体，整份应用就是 `index.html` 一个文件。
+
 ## 许可证
 
 以 **GNU Affero 通用公共许可证 3.0（AGPL-3.0）** 发布，全文见 [LICENSE](LICENSE)。
