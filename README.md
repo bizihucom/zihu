@@ -1,5 +1,6 @@
 # 纸湖 · 本地小说阅读器
 
+<img width="1528" height="816" alt="image" src="https://github.com/user-attachments/assets/366e19d1-5ac1-4a4f-b5dc-f9ec7885eec7" />
 <img width="1358" height="1063" alt="image" src="https://github.com/user-attachments/assets/fd0622a5-ab46-44de-abe9-7dcdcee1e4b5" />
 <img width="1358" height="1063" alt="image" src="https://github.com/user-attachments/assets/c1153d50-4ad4-4477-a202-c04f871f7c07" />
 <img width="1358" height="1063" alt="image" src="https://github.com/user-attachments/assets/b4d0e6ee-739a-4f3e-b078-342588a6425a" />
