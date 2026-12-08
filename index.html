@@ -1279,6 +1279,9 @@ html.no-seal.no-text .brand { display: none; }
 .set-group h4 .ic { width: 14px; height: 14px; }
 .set-row { display: flex; align-items: center; gap: 12px; min-height: 36px; }
 .set-row + .set-row { margin-top: 6px; }
+/* 自定义页边距的四个滑杆：与上面的档位分隔开 */
+.m4 { margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--rd-line); }
+.m4 .set-row label { min-width: 20px; }
 /* 个性化表单 */
 .ident-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .ident-grid label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); min-width: 0; }
@@ -1930,7 +1933,7 @@ s.parentNode.insertBefore(hm, s);
     <span class="sf-lead">纸湖是开源项目（AGPL-3.0），源码与版本更新在</span>
     <span class="sf-lead-sm">AGPL-3.0 · 源码在</span>
     <a href="https://github.com/bizihucom/zihu" target="_blank" rel="noopener noreferrer">github.com/bizihucom/zihu</a>
-    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v1.6.4</a>
+    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v1.6.5</a>
   </footer>
 </div>
 
@@ -2221,7 +2224,7 @@ const IDENT_SHOW = { seal: '印章字', text: '名称与副标题', stats: '头�
 /* ---------- 版本：跟随 GitHub 仓库的最新 tag ---------- */
 const REPO = 'bizihucom/zihu';
 const REPO_URL = 'https://github.com/' + REPO;
-const APP_VER = '1.6.4';   // 离线兜底；发新 tag 时同步这里的数字
+const APP_VER = '1.6.5';   // 离线兜底；发新 tag 时同步这里的数字
 let GH_TAG = '';
 const verText = () => GH_TAG || ('v' + APP_VER);
 const verHref = () => (GH_TAG ? `${REPO_URL}/releases/tag/${GH_TAG}` : `${REPO_URL}/releases`);
@@ -2305,6 +2308,10 @@ const themeById = (id) => THEMES.find((t) => t.id === id) || THEMES[0];
 const MARGIN_NAMES = ['窄', '适中', '宽'];
 const MARGIN_TIERS = [[560, [16, 26, 40]], [900, [26, 48, 76]], [Infinity, [36, 72, 120]]];
 const marginLR = (i) => (MARGIN_TIERS.find(([w]) => innerWidth < w) || MARGIN_TIERS[2])[1][clamp(i | 0, 0, 2)];
+/* 自定义：t/b 是与上下栏之间的留白，l/r 是左右边距 */
+const M4_DEFAULTS = { t: 12, b: 14, l: 72, r: 72 };
+const m4Now = () => ({ ...M4_DEFAULTS, ...(S.cfg.settings.m4 || {}) });
+const TOP_BAR_H = 52;
 
 const S = {
   cfg: JSON.parse(JSON.stringify(DEFAULTS)),
@@ -3382,13 +3389,25 @@ function applySettings() {
   r.dataset.theme = s.theme; r.dataset.mode = s.mode; r.dataset.anim = s.anim;
   r.style.setProperty('--rd-size', s.size + 'px'); r.style.setProperty('--rd-lh', s.lh); r.style.setProperty('--rd-ls', s.ls + 'em'); r.style.setProperty('--rd-pp', s.pp + 'em');
   r.style.setProperty('--rd-font', (FONTS[s.font] || FONTS.serif).family);
-  // 页边距：三档随屏幕宽度换一套数值
-  const lr = marginLR(s.margin);
+  // 页边距：三档随屏幕宽度换一套数值；自定义则用滑杆给的绝对像素
+  const m4 = m4Now();
+  const lr = s.margin === 3 ? [m4.l, m4.r] : [marginLR(s.margin), marginLR(s.margin)];
   const capLR = Math.max(24, Math.round(innerWidth * 0.4));
-  r.style.setProperty('--rd-pl', Math.round(clamp(lr, 0, capLR)) + 'px');
-  r.style.setProperty('--rd-pr', Math.round(clamp(lr, 0, capLR)) + 'px');
+  r.style.setProperty('--rd-pl', Math.round(clamp(lr[0], 0, capLR)) + 'px');
+  r.style.setProperty('--rd-pr', Math.round(clamp(lr[1], 0, capLR)) + 'px');
+  r.style.setProperty('--rd-pt', (TOP_BAR_H + clamp(m4.t, 0, 200)) + 'px');
+  syncBottomPad();
   r.style.setProperty('--rd-w', (s.w || 0) + 'px');
   r.style.textAlign = 'justify';
+}
+/* 下边距要跟着底栏实际高度走，手机上底栏更高也不会压住最后一行；b 是底栏以上的留白 */
+function syncBottomPad() {
+  const el = $('#reader'); if (!el) return;
+  const bbh = Reader.chromeOff ? 0 : ($('#r-bottom')?.offsetHeight || 96);
+  const b = clamp(m4Now().b, 0, 200);
+  el.style.setProperty('--rd-bbh', bbh + 'px');
+  const pb = (bbh ? bbh + b : b + 16) + 'px';
+  if (el.style.getPropertyValue('--rd-pb') !== pb) el.style.setProperty('--rd-pb', pb);
 }
 
 /* ===================== 阅读器 ===================== */
@@ -3576,11 +3595,7 @@ const Reader = {
     $('#r-auto').classList.toggle('is-on', !!R.autoTimer); $('#r-tts').classList.toggle('is-on', R.tts.active);
     $('#fs-swap').dataset.state = document.fullscreenElement ? 'b' : 'a';
     // 正文下边距跟着底栏实际高度走，手机上底栏更高也不会压住最后一行
-    const bbh = R.chromeOff ? 0 : ($('#r-bottom').offsetHeight || 96);
-    const el = $('#reader');
-    el.style.setProperty('--rd-bbh', bbh + 'px');
-    const pb = (bbh ? bbh + 14 : 30) + 'px';
-    if (el.style.getPropertyValue('--rd-pb') !== pb) el.style.setProperty('--rd-pb', pb);
+    syncBottomPad();
     if (R.panel === 'left' && R.leftTab === 'toc') R.highlightToc();
   },
   setChrome(off) { const R = this; R.chromeOff = off; $('#reader').classList.toggle('chrome-off', off); R.updateUI(); },
@@ -3815,7 +3830,7 @@ const Reader = {
 
   /* ---------- 设置面板 ---------- */
   renderSettings() {
-    const R = this; const s = S.cfg.settings; const body = $('#r-right-body');
+    const R = this; const s = S.cfg.settings; const body = $('#r-right-body'); const m4 = m4Now();
     const skinNow = SKINS.some((x) => x.v === S.cfg.shelf.skin) ? S.cfg.shelf.skin : 'paper';
     const themes = THEMES.filter((t) => !t.skin || t.skin === skinNow);
     const slider = (id, label, min, max, step, val, fmtFn, unit) => `<div class="set-row"><label>${label}</label><input type="range" class="rng" id="${id}" min="${min}" max="${max}" step="${step}" value="${val}"><span class="val" id="${id}-v">${fmtFn(val)}${unit}</span></div>`;
@@ -3828,7 +3843,8 @@ const Reader = {
         ${slider('lh', '行距', 1.3, 2.6, 0.05, s.lh, (v) => (+v).toFixed(2), '')}
         ${slider('pp', '段距', 0, 2, 0.1, s.pp, (v) => (+v).toFixed(1), 'em')}
         ${slider('ls', '字距', 0, 0.2, 0.01, s.ls, (v) => Math.round(v * 100), '')}</div>
-      <div class="set-group"><h4>${ic('move-h')} 版心与翻页</h4>${seg('margin', MARGIN_NAMES.map((n, i) => ({ v: i, n: '页边距·' + n })), s.margin)}
+      <div class="set-group"><h4>${ic('move-h')} 版心与翻页</h4><div class="set-row"><label>页边距</label><div class="seg" id="margin">${[...MARGIN_NAMES, '自定义'].map((n, i) => `<button data-v="${i}" aria-pressed="${i === s.margin}">${n}</button>`).join('')}</div></div>
+        ${s.margin === 3 ? `<div class="m4">${slider('m-t', '上', 0, 120, 2, m4.t, (v) => v, 'px')}${slider('m-b', '下', 0, 120, 2, m4.b, (v) => v, 'px')}${slider('m-l', '左', 0, 200, 2, m4.l, (v) => v, 'px')}${slider('m-r', '右', 0, 200, 2, m4.r, (v) => v, 'px')}</div>` : ''}
         ${seg('mode', [{ v: 'page', n: '左右分页' }, { v: 'scroll', n: '上下滚动' }], s.mode)}
         ${toggle('anim', '翻页过渡动画', s.anim === 'slide', '关闭后翻页更干脆')}
         ${MOBILE ? '' : toggle('wheel', '鼠标滚轮翻页', s.wheel)}${toggle('tap', '点击两侧翻页', s.tapZone, '中间区域显示/隐藏工具栏')}</div>
@@ -3840,7 +3856,7 @@ const Reader = {
       <div class="set-group"><h4>${ic('tag')} 个性化</h4>${identityHTML()}</div>
       <div class="set-group"><h4>更多</h4><div class="set-row" style="flex-wrap:wrap;gap:8px"><button class="btn btn--sm" data-m="fs">${ic('maximize')} 全屏</button><button class="btn btn--sm" data-m="keys">${ic('keyboard')} 快捷键</button><button class="btn btn--sm" data-m="detail">${ic('info')} 详情</button><button class="btn btn--sm" data-m="done">${ic('check')} 标为读完</button><button class="btn btn--sm btn--danger" data-m="clear">${ic('rotate')} 从头读</button></div></div>`;
     const upd = () => R.applySettingChange(true);
-    const bindSlider = (id, fn) => { const el = $('#' + id); setRangeFill(el); el.addEventListener('input', () => { setRangeFill(el); $('#' + id + '-v').textContent = (id === 'lh' ? (+el.value).toFixed(2) : id === 'pp' ? (+el.value).toFixed(1) + 'em' : id === 'ls' ? Math.round(el.value * 100) : id === 'rate' ? (+el.value).toFixed(1) + '×' : el.value + (id === 'auto' ? ' 秒' : 'px')); fn(+el.value); }); };
+    const bindSlider = (id, fn) => { const el = $('#' + id); if (!el) return; setRangeFill(el); el.addEventListener('input', () => { setRangeFill(el); $('#' + id + '-v').textContent = (id === 'lh' ? (+el.value).toFixed(2) : id === 'pp' ? (+el.value).toFixed(1) + 'em' : id === 'ls' ? Math.round(el.value * 100) : id === 'rate' ? (+el.value).toFixed(1) + '×' : el.value + (id === 'auto' ? ' 秒' : 'px')); fn(+el.value); }); };
     bindSlider('sz', (v) => { s.size = v; upd(); }); bindSlider('lh', (v) => { s.lh = v; upd(); }); bindSlider('pp', (v) => { s.pp = v; upd(); }); bindSlider('ls', (v) => { s.ls = v; upd(); }); bindSlider('rate', (v) => { s.ttsRate = v; Store.schedule(); if (R.tts.active) R.startTTS(); }); bindSlider('auto', (v) => { s.autoSec = v; Store.schedule(); if (R.autoTimer) R.startAuto(); });
     $('#sz-minus').onclick = () => { s.size = clamp(s.size - 1, 13, 32); R.renderSettings(); upd(); }; $('#sz-plus').onclick = () => { s.size = clamp(s.size + 1, 13, 32); R.renderSettings(); upd(); };
     $$('.sw', body).forEach((b) => b.addEventListener('click', () => { s.theme = b.dataset.th; s.autoTheme = false; applySettings(); Store.schedule(); R.renderSettings(); }));
@@ -3851,7 +3867,14 @@ const Reader = {
     };
     $$('.fchip', body).forEach((b) => b.addEventListener('click', () => { s.font = b.dataset.f; R.applySettingChange(true); R.renderSettings(); }));
     const bindSeg = (id, fn) => $$('#' + id + ' button').forEach((b) => b.addEventListener('click', () => { $$('#' + id + ' button').forEach((x) => x.setAttribute('aria-pressed', 'false')); b.setAttribute('aria-pressed', 'true'); fn(b.dataset.v); }));
-    bindSeg('margin', (v) => { s.margin = +v; upd(); }); bindSeg('mode', (v) => { s.mode = v; upd(); }); bindSeg('sleep', (v) => { R.setSleep(+v); R.renderSettings(); });
+    bindSeg('margin', (v) => {
+      const nv = +v;
+      // 首次切到自定义：以当前实际生效的边距为起点，免得一点就跳一大格
+      if (nv === 3 && !s.m4) { const cur = s.margin === 3 ? null : marginLR(s.margin); s.m4 = { ...m4Now(), ...(cur == null ? {} : { l: cur, r: cur }) }; }
+      s.margin = nv; upd(); R.renderSettings();
+    });
+    ['m-t', 'm-b', 'm-l', 'm-r'].forEach((id) => bindSlider(id, (v) => { s.m4 = s.m4 || m4Now(); s.m4[id.slice(2)] = v; upd(); }));
+    bindSeg('mode', (v) => { s.mode = v; upd(); }); bindSeg('sleep', (v) => { R.setSleep(+v); R.renderSettings(); });
     const bindToggle = (id, fn) => { const b = $('#' + id); if (!b) return; b.addEventListener('click', () => { b.classList.add('is-init'); const on = b.dataset.on !== 'true'; b.dataset.on = on; fn(on); }); };
     bindToggle('anim', (on) => { s.anim = on ? 'slide' : 'none'; applySettings(); Store.schedule(); }); bindToggle('wheel', (on) => { s.wheel = on; Store.schedule(); }); bindToggle('tap', (on) => { s.tapZone = on; Store.schedule(); });
     const voices = ('speechSynthesis' in window) ? speechSynthesis.getVoices() : [];
