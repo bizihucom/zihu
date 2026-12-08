@@ -1798,8 +1798,10 @@ var s = document.getElementsByTagName("script")[0];
 s.parentNode.insertBefore(hm, s);
 })();
 </script>
+<script async src="https://busuanzi.ibruce.info/busuanzi/2.3/busuanzi.pure.mini.js"></script>
 </head>
 <body>
+<span id="busuanzi_container_site_pv" hidden><span id="busuanzi_value_site_pv"></span></span>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
 <defs>
 <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
@@ -1901,7 +1903,7 @@ s.parentNode.insertBefore(hm, s);
     <span class="sf-lead">纸湖是开源项目（AGPL-3.0），源码与版本更新在</span>
     <span class="sf-lead-sm">AGPL-3.0 · 源码在</span>
     <a href="https://github.com/bizihucom/zihu" target="_blank" rel="noopener noreferrer">github.com/bizihucom/zihu</a>
-    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v1.3.0</a>
+    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v1.4.0</a>
   </footer>
 </div>
 
@@ -2189,7 +2191,7 @@ const IDENTITY_DEFAULTS = { seal: '纸', name: '纸湖', sub: '本地小说阅�
 /* ---------- 版本：跟随 GitHub 仓库的最新 tag ---------- */
 const REPO = 'bizihucom/zihu';
 const REPO_URL = 'https://github.com/' + REPO;
-const APP_VER = '1.3.0';   // 离线兜底；发新 tag 时同步这里的数字
+const APP_VER = '1.4.0';   // 离线兜底；发新 tag 时同步这里的数字
 let GH_TAG = '';
 const verText = () => GH_TAG || ('v' + APP_VER);
 const verHref = () => (GH_TAG ? `${REPO_URL}/releases/tag/${GH_TAG}` : `${REPO_URL}/releases`);
@@ -2219,24 +2221,25 @@ async function syncVersion() {
     } catch (e) { /* 离线或请求失败就沿用兜底版本 */ }
   }
 }
-/* 访问计数：每次加载只发一个 +1 请求，不带任何阅读内容。
-   失败一律静默——file:// 打开、离线、本地起服务（没有这个接口）都属于正常情况，
-   计数不该影响读书。 */
+/* 访问次数：读不蒜子（busuanzi）的站点 PV。它的脚本是异步加载的，值不会立刻出现，
+   所以这里轮询最多 10 秒；取到后写进 localStorage，离线时显示上次那个数。
+   失败一律静默——离线、被拦截器挡掉、file:// 打开，都不影响读书。 */
 async function fetchVisits() {
   const KEY = 'zj.pv.1';
   try { const v = +localStorage.getItem(KEY); if (v > 0) S.visits = v; } catch (e) { /* ignore */ }
-  if (!navigator.onLine) return;
-  try {
-    const r = await fetch('/api/hit', { cache: 'no-store' });
-    if (!r.ok) return;
-    const d = await r.json();
-    if (typeof d.count === 'number' && d.count > 0) {
-      S.visits = d.count;
-      try { localStorage.setItem(KEY, String(d.count)); } catch (e) { /* ignore */ }
+  const span = document.getElementById('busuanzi_value_site_pv');
+  if (!span) return;
+  for (let i = 0; i < 40; i++) {
+    const n = parseInt(String(span.textContent || '').replace(/\D/g, ''), 10);
+    if (n > 0) {
+      S.visits = n;
+      try { localStorage.setItem(KEY, String(n)); } catch (e) { /* ignore */ }
       const el = $('#set-visits');
       if (el) el.textContent = fmt.num(S.visits) + ' 次';
+      return;
     }
-  } catch (e) { /* 没有该接口就跳过 */ }
+    await new Promise((r) => setTimeout(r, 250));
+  }
 }
 const LEGACY_IDENTITY = { seal: '纸', name: '纸间', sub: '本地小说阅读器', title: '' };
 const DEFAULTS = {
@@ -3015,7 +3018,7 @@ function showSettings() {
       <div class="set-item">${ic('eye')}<div class="set-item-text"><b>访问次数</b><span>这个站点被打开的次数，不含任何阅读内容</span></div><b class="set-num" id="set-visits">${S.visits ? fmt.num(S.visits) + ' 次' : '—'}</b></div>
       <div class="set-item">${ic('info')}<div class="set-item-text"><b>版本与许可</b><span>AGPL-3.0 开源，更新记录在 GitHub</span></div><a class="set-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">${esc(verText())}</a></div>
     </div>
-    <p class="set-foot">${esc(identName())} · 单文件、离线运行。书和阅读进度只存在本机，不会上传。<br>页面加载会记一次匿名访问（百度统计），不涉及任何书籍内容。源码在 <a href="https://github.com/bizihucom/zihu" target="_blank" rel="noopener noreferrer">github.com/bizihucom/zihu</a></p>`,
+    <p class="set-foot">${esc(identName())} · 单文件、离线运行。书和阅读进度只存在本机，不会上传。<br>页面加载会记一次匿名访问，不涉及任何书籍内容。源码在 <a href="https://github.com/bizihucom/zihu" target="_blank" rel="noopener noreferrer">github.com/bizihucom/zihu</a></p>`,
     foot: `<button class="btn" data-act="close">完成</button>`,
   });
   $('#set-theme').value = sh.theme; $('#set-sort').value = sh.sort;
