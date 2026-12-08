@@ -899,6 +899,35 @@ html.no-seal.no-text .brand { display: none; }
 .book-bar { height: 3px; border-radius: 2px; background: var(--line); margin: 8px 2px 0; overflow: hidden; }
 .book-bar i { display: block; height: 100%; background: var(--accent); border-radius: 2px; }
 
+/* ---------- 文件夹模式 / 合集模式 ---------- */
+.cover--folder .cover-title { bottom: 42px; }
+.cover--folder .cover-count { position: absolute; left: 24px; bottom: 20px; font-size: 11px; opacity: .72; letter-spacing: .08em; }
+.book--new .cover {
+  display: grid; place-items: center;
+  background: color-mix(in oklch, var(--surface-2) 85%, transparent);
+  border: 1.5px dashed color-mix(in oklch, var(--muted) 45%, transparent);
+  box-shadow: none; color: var(--ink-2);
+}
+.book--new .cover::before, .book--new .cover::after { display: none; }
+.book--new .cover-plus { font-size: 34px; font-weight: 300; line-height: 1; margin-top: -2px; opacity: .8; }
+.book--new:hover .cover { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.book--new:hover .cover-plus { opacity: 1; }
+#filter-tabs { margin-left: 4px; }
+/* 面包屑：文件夹里再进一层时，能一眼看出自己在哪 */
+.crumbs { display: flex; align-items: center; gap: 6px; margin: 0 0 20px; font-size: 13px; color: var(--muted); flex-wrap: wrap; }
+.crumbs a { color: var(--ink-2); cursor: pointer; }
+.crumbs a:hover { color: var(--accent); }
+.crumbs .sep { opacity: .45; }
+/* 合集弹窗的表单 */
+.col-form .set-row { align-items: center; margin-top: 8px; }
+.col-form label { flex: 0 0 70px; font-size: 13px; color: var(--ink-2); }
+.col-form .field { flex: 1; min-width: 0; }
+.col-form .hint { font-size: 12px; color: var(--muted); margin: 10px 0 0; line-height: 1.6; }
+.col-seg { display: flex; gap: 4px; flex: 1; background: var(--surface-2); border-radius: 10px; padding: 3px; }
+.col-seg button { flex: 1; height: 30px; border-radius: 8px; font-size: 13px; color: var(--muted); }
+.col-seg button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow-1); }
+.col-lead { margin: 0 0 18px; font-size: 13px; color: var(--muted); }
+
 /* 列表视图 */
 .list { display: flex; flex-direction: column; gap: 2px; }
 .row {
@@ -1384,9 +1413,10 @@ html { -webkit-text-size-adjust: 100%; }
   .topbar .t-tt-group #btn-sort, .topbar .t-tt-group #btn-theme { display: none; }
   .topbar #btn-pick { height: 36px; padding: 0 12px; font-size: 13px; gap: 6px; }
   .src-chip { display: none; }
-  /* 筛选标签横向滑动 */
-  .toolbar { padding: 2px 14px 10px; gap: 10px; flex-wrap: nowrap; }
-  .toolbar .t-tabs { flex: 0 0 auto; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  /* 模式与筛选两组胶囊：窄屏放不下一行就各自换行，别把页面撑出横向滚动 */
+  .toolbar { padding: 2px 14px 10px; gap: 10px; row-gap: 8px; flex-wrap: wrap; }
+  .toolbar .t-tabs { flex: 0 1 auto; max-width: 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .toolbar #filter-tabs { margin-left: 0; }
   .toolbar .t-tabs::-webkit-scrollbar { display: none; }
   .toolbar .t-tab { flex: 0 0 auto; }
   /* 统计：左对齐，字号收一档 */
@@ -1916,6 +1946,7 @@ s.parentNode.insertBefore(hm, s);
     </div>
   </header>
   <div class="toolbar">
+    <div class="t-tabs" id="mode-tabs" role="tablist" aria-label="书架模式"><span class="t-tabs-pill" aria-hidden="true"></span></div>
     <div class="t-tabs" id="filter-tabs" role="tablist" aria-label="筛选"><span class="t-tabs-pill" aria-hidden="true"></span></div>
   </div>
   <div class="statrow" id="statrow" hidden><div class="stats" id="stats" aria-live="polite"></div></div>
@@ -1933,7 +1964,7 @@ s.parentNode.insertBefore(hm, s);
     <span class="sf-lead">纸湖是开源项目（AGPL-3.0），源码与版本更新在</span>
     <span class="sf-lead-sm">AGPL-3.0 · 源码在</span>
     <a href="https://github.com/bizihucom/zihu" target="_blank" rel="noopener noreferrer">github.com/bizihucom/zihu</a>
-    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v1.6.5</a>
+    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v1.7.0</a>
   </footer>
 </div>
 
@@ -2147,9 +2178,11 @@ function initTabs(bar, onChange) {
   };
   const api = {
     set(val, fire = true, animate = true) {
-      const tab = tabs.find((t) => t.dataset.val === String(val)) || tabs[0];
+      // val 传 null 表示「一个都不选」（筛选回到全部时用，pill 收起）
+      const tab = val == null ? null : (tabs.find((t) => t.dataset.val === String(val)) || tabs[0]);
       tabs.forEach((t) => t.setAttribute('aria-selected', t === tab ? 'true' : 'false'));
-      moveTo(tab, animate); if (fire) onChange && onChange(tab.dataset.val);
+      if (tab) moveTo(tab, animate); else pill.style.width = '0px';
+      if (fire) onChange && onChange(tab ? tab.dataset.val : null);
     },
     snap() { moveTo(tabs.find((t) => t.getAttribute('aria-selected') === 'true'), false); },
     bar, tabs,
@@ -2224,7 +2257,7 @@ const IDENT_SHOW = { seal: '印章字', text: '名称与副标题', stats: '头�
 /* ---------- 版本：跟随 GitHub 仓库的最新 tag ---------- */
 const REPO = 'bizihucom/zihu';
 const REPO_URL = 'https://github.com/' + REPO;
-const APP_VER = '1.6.5';   // 离线兜底；发新 tag 时同步这里的数字
+const APP_VER = '1.7.0';   // 离线兜底；发新 tag 时同步这里的数字
 let GH_TAG = '';
 const verText = () => GH_TAG || ('v' + APP_VER);
 const verHref = () => (GH_TAG ? `${REPO_URL}/releases/tag/${GH_TAG}` : `${REPO_URL}/releases`);
@@ -2278,7 +2311,8 @@ const LEGACY_IDENTITY = { seal: '纸', name: '纸间', sub: '本地小说阅读�
 const DEFAULTS = {
   version: 1, app: '纸湖', identity: { ...IDENTITY_DEFAULTS },
   settings: { theme: 'paper', font: 'serif', size: 18, lh: 1.9, ls: 0, pp: 0.9, margin: 2, mode: 'page', anim: 'slide', ttsRate: 1, autoSec: 8, wheel: true, tapZone: true, autoTheme: true },
-  shelf: { view: 'grid', sort: 'recent', filter: 'all', theme: 'auto', skin: 'paper' },
+  shelf: { view: 'grid', sort: 'recent', filter: 'all', theme: 'auto', skin: 'paper', mode: 'book' },
+  collections: [],
   lastBook: null,
   books: {},
 };
@@ -2318,6 +2352,7 @@ const S = {
   books: new Map(), dir: null, dirName: '', pendingDir: null, writable: false, source: null, files: null,
   srcs: [], srcSeq: 0, filesSaved: true, broken: 0,
   query: '', scanning: false, indexing: false, readTimer: 0, cfgReady: false, modeSeen: null, visits: 0,
+  cwd: '', colId: null,
   fs: { q: '', seq: 0, status: 'idle', running: false, done: 0, total: 0, hits: 0, skipped: 0, books: new Map(), expanded: new Set() },
 };
 const Store = {
@@ -2342,7 +2377,7 @@ function mergeCfg(saved) {
   let identity = { ...IDENTITY_DEFAULTS, ...(c.identity || {}) };
   // 旧版默认名是「纸间」：若四项都还是旧默认值，说明从未自定义过，直接升级为新默认「纸湖」
   if (c.identity && Object.entries(LEGACY_IDENTITY).every(([k, v]) => String(c.identity[k] || '').trim() === v)) identity = { ...IDENTITY_DEFAULTS };
-  return { ...DEFAULTS, ...c, app: DEFAULTS.app, identity, settings: { ...DEFAULTS.settings, ...(c.settings || {}) }, shelf: { ...DEFAULTS.shelf, ...(c.shelf || {}) }, books: c.books || {} };
+  return { ...DEFAULTS, ...c, app: DEFAULTS.app, identity, settings: { ...DEFAULTS.settings, ...(c.settings || {}) }, shelf: { ...DEFAULTS.shelf, ...(c.shelf || {}) }, books: c.books || {}, collections: Array.isArray(c.collections) ? c.collections : [] };
 }
 async function loadConfig() { S.cfg = mergeCfg(await Store.load()); S.cfgReady = true; applyBrand(); }
 const bookCfg = (id) => (S.cfg.books[id] ||= { addedAt: Date.now() });
@@ -2532,14 +2567,21 @@ function clearShelfQuery() {
 }
 
 /* ===================== 书架 ===================== */
+/* 状态筛选（在读 / 未读 / 读完 / 收藏）：文件夹模式和合集详情里也要用，抽出来 */
+function stateOk(b) {
+  const f = S.cfg.shelf.filter; if (f === 'all') return true;
+  const st = bookState(b), c = S.cfg.books[b.id];
+  if (f === 'reading') return st === 'reading';
+  if (f === 'unread') return st === 'unread';
+  if (f === 'done') return st === 'done';
+  if (f === 'fav') return !!(c && c.favorite);
+  return true;
+}
 function filteredBooks() {
   const sh = S.cfg.shelf; const q = S.query.trim().toLowerCase();
   const list = [...S.books.values()].filter((b) => {
-    const c = S.cfg.books[b.id]; const st = bookState(b);
-    if (sh.filter === 'reading' && st !== 'reading') return false;
-    if (sh.filter === 'unread' && st !== 'unread') return false;
-    if (sh.filter === 'done' && st !== 'done') return false;
-    if (sh.filter === 'fav' && !(c && c.favorite)) return false;
+    if (!stateOk(b)) return false;
+    const c = S.cfg.books[b.id];
     if (q) { const hay = (b.title + ' ' + ((c && c.meta && c.meta.author) || '') + ' ' + b.name).toLowerCase(); if (!hay.includes(q)) return false; }
     return true;
   });
@@ -2578,10 +2620,9 @@ function cardHTML(b, i) {
     <div class="book-bar" aria-hidden="true"><i style="width:${(pct * 100).toFixed(1)}%"></i></div>
   </article>`;
 }
-function listHTML(list) {
-  const rows = list.map((b, i) => {
-    const pct = bookPct(b), st = bookState(b), c = S.cfg.books[b.id] || {};
-    return `<div class="row${b.broken ? ' is-broken' : ''}" data-id="${esc(b.id)}" tabindex="0" role="button" style="--i:${Math.min(i, 20)}">
+function rowHTML(b, i) {
+  const pct = bookPct(b), st = bookState(b), c = S.cfg.books[b.id] || {};
+  return `<div class="row${b.broken ? ' is-broken' : ''}" data-id="${esc(b.id)}" tabindex="0" role="button" style="--i:${Math.min(i, 20)}">
       <div class="row-cover" style="--c:var(--c${hashIdx(b.title, 8)})">${esc(b.title[0] || '书')}</div>
       <div style="min-width:0"><div class="row-title">${esc(b.title)}</div><div class="row-sub">${c.meta && c.meta.author ? esc(c.meta.author) + ' · ' : ''}${bookMetaText(b)}</div></div>
       <div class="row-prog"><div class="bar"><i style="width:${(pct * 100).toFixed(1)}%"></i></div><span>${st === 'unread' ? '未读' : st === 'done' ? '读完' : Math.round(pct * 100) + '%'}</span></div>
@@ -2589,7 +2630,9 @@ function listHTML(list) {
       <div class="row-size">${fmt.bytes(b.size)}</div>
       <div class="row-fav" data-liked="${!!c.favorite}" role="button" aria-label="收藏">${ic('heart')}</div>
     </div>`;
-  }).join('');
+}
+function listHTML(list) {
+  const rows = list.map(rowHTML).join('');
   return `<div class="row-head"><span></span><span>书名</span><span>进度</span><span>最近阅读</span><span>大小</span><span></span></div><div class="list">${rows}</div>`;
 }
 function resumeHTML(b) {
@@ -2687,12 +2730,14 @@ function heroHTML() {
 function emptyHTML(h, p, acts = '') { return `<div class="empty">${ic('book')}<h3>${esc(h)}</h3><p>${esc(p)}</p>${acts ? `<div class="empty-acts">${acts}</div>` : ''}</div>`; }
 const skeletonHTML = `<div class="scan-line"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg><span class="t-shimmer" data-text="正在翻找书页…">正在翻找书页…</span></div><div class="skel-grid">${Array.from({ length: 12 }, () => '<div><div class="skel-cover skel-pulse"></div><div class="skel-line skel-pulse"></div><div class="skel-line w60 skel-pulse"></div><div class="skel-line w40 skel-pulse"></div></div>').join('')}</div>`;
 const FILTERS = [['all', '全部'], ['reading', '在读'], ['unread', '未读'], ['done', '读完'], ['fav', '收藏']];
+/* 书架模式：单本（平铺）/ 文件夹（按目录归堆）/ 合集（按条件归集） */
+const MODES = [['book', '单本'], ['folder', '文件夹'], ['collection', '合集']];
 function filterCounts() {
   const cnt = { all: 0, reading: 0, unread: 0, done: 0, fav: 0 };
   for (const b of S.books.values()) { cnt.all++; cnt[bookState(b)]++; if ((S.cfg.books[b.id] || {}).favorite) cnt.fav++; }
   return cnt;
 }
-let filterTabs = null, viewTabs = null;
+let filterTabs = null, viewTabs = null, modeTabs = null;
 function brokenBannerHTML() {
   if (!S.broken) return '';
   return `<div class="banner banner--warn">${ic('info')}<span>有 <b>${S.broken}</b> 本书找不到原始文件了，进度和书签都还在——重新导入同名 txt 就能接着读。</span><div class="spacer"></div><button class="btn btn--sm" data-act="pick-files">${ic('upload')} 重新导入</button></div>`;
@@ -2721,22 +2766,243 @@ function renderShelf() {
     return;
   }
   const list = filteredBooks();
+  const mode = sh.mode || 'book';
   const last = S.cfg.lastBook && S.books.get(S.cfg.lastBook);
   let html = '';
   html += idxBarHTML();
-  if (S.pendingDir) html += `<div class="banner">${ic('info')}<span>上次打开的「<b>${esc(S.pendingDir.name)}</b>」需要重新授权才能访问。</span><div class="spacer"></div><button class="btn btn--sm" data-act="reauth">${ic('folder-open')} 继续使用</button></div>`;
+  if (mode === 'book' && S.pendingDir) html += `<div class="banner">${ic('info')}<span>上次打开的「<b>${esc(S.pendingDir.name)}</b>」需要重新授权才能访问。</span><div class="spacer"></div><button class="btn btn--sm" data-act="reauth">${ic('folder-open')} 继续使用</button></div>`;
   html += brokenBannerHTML();
-  if (last && !last.broken && sh.filter === 'all' && !S.query) html += resumeHTML(last);
-  const fsHtml = fsHTML(true);
-  // 先给「书名 / 作者」命中的书，全文检索结果排在其后
-  if (list.length) html += sh.view === 'grid' ? `<div class="grid">${list.map(cardHTML).join('')}</div>` : listHTML(list);
-  if (fsHtml) html += fsHtml;
-  if (!list.length && !fsHtml) html += emptyHTML('没有找到符合条件的书', S.query.trim().length === 1 ? '书名和作者里没有这个字；全文检索请至少输入两个字。' : '换个关键词，或切换筛选条件。');
+  if (mode === 'book' && last && !last.broken && sh.filter === 'all' && !S.query) html += resumeHTML(last);
+  if (mode === 'folder') html += folderViewHTML(list);
+  else if (mode === 'collection') html += collectionViewHTML(list);
+  else {
+    const fsHtml = fsHTML(true);
+    // 先给「书名 / 作者」命中的书，全文检索结果排在其后
+    if (list.length) html += sh.view === 'grid' ? `<div class="grid">${list.map(cardHTML).join('')}</div>` : listHTML(list);
+    if (fsHtml) html += fsHtml;
+    if (!list.length && !fsHtml) html += emptyHTML('没有找到符合条件的书', S.query.trim().length === 1 ? '书名和作者里没有这个字；全文检索请至少输入两个字。' : '换个关键词，或切换筛选条件。');
+  }
   wrap.innerHTML = html;
   if (sh.view === 'grid') $$('.t-stagger', wrap).forEach((b) => b.classList.add('is-shown'));
   // 扫描完成或换了文件夹后，关键词还在就补一次全文检索
   const want = S.query.trim();
-  if (want.length >= FS_MIN && S.fs.q !== want && !S.fs.running) fsQueue();
+  if (mode === 'book' && want.length >= FS_MIN && S.fs.q !== want && !S.fs.running) fsQueue();
+}
+
+/* ---------- 文件夹模式：按目录归堆 ---------- */
+/* 文件来源的书 id 是「file:路径」，目录来源是纯路径；统一按去掉前缀的路径分组 */
+const relOf = (b) => String(b.id).replace(/^file:/, '');
+const booksUnder = (path) => [...S.books.values()].filter((b) => relOf(b).startsWith(path));
+const sumLen = (list) => list.reduce((n, b) => n + (((S.cfg.books[b.id] || {}).meta || {}).length || 0), 0);
+function crumbsHTML() {
+  const segs = (S.cwd || '').split('/').filter(Boolean);
+  if (!segs.length) return '';
+  let acc = ''; const parts = [`<a data-crumb="">书架</a>`];
+  segs.forEach((s, i) => { acc += s + '/'; parts.push(i === segs.length - 1 ? `<b>${esc(s)}</b>` : `<a data-crumb="${esc(acc)}">${esc(s)}</a>`); });
+  return `<div class="crumbs">${parts.join('<span class="sep">›</span>')}</div>`;
+}
+function folderCardHTML(name, path, i) {
+  const all = booksUnder(path), len = sumLen(all);
+  return `<article class="book" data-folder="${esc(path)}" tabindex="0" role="button" aria-label="${esc(name)}" style="--i:${Math.min(i, 14)}">
+    <div class="book-cover t-tilt"><div class="t-tilt-card">
+      <div class="cover cover--folder" style="--c:var(--c${hashIdx(name, 8)});--ang:${[150, 165, 180, 195][hashIdx(name + 'f', 4) - 1]}deg" aria-hidden="true">
+        <span class="cover-ghost">${esc(name[0] || '夹')}</span>
+        <span class="cover-tag">文件夹</span>
+        <span class="cover-title">${esc(name)}</span>
+        <span class="cover-count">${all.length} 本</span>
+      </div><div class="t-tilt-glare"></div>
+    </div></div>
+    <h3 class="book-title">${esc(name)}</h3>
+    <div class="book-meta">${all.length} 本 · ${fmt.wan(len)}</div>
+  </article>`;
+}
+function folderRowHTML(name, path, i) {
+  const all = booksUnder(path), len = sumLen(all);
+  return `<div class="row" data-folder="${esc(path)}" tabindex="0" role="button" style="--i:${Math.min(i, 20)}">
+      <div class="row-cover" style="--c:var(--c${hashIdx(name, 8)})">${ic('folder')}</div>
+      <div style="min-width:0"><div class="row-title">${esc(name)}</div><div class="row-sub">${all.length} 本 · ${fmt.wan(len)}</div></div>
+      <div class="row-prog"></div><div class="row-time"></div><div class="row-size">${fmt.wan(len)}</div><div class="row-fav"></div>
+    </div>`;
+}
+function folderViewHTML(list) {
+  const cwd = S.cwd || '';
+  const folders = new Map(); const files = [];
+  for (const b of list) {
+    const rel = relOf(b);
+    if (!rel.startsWith(cwd)) continue;
+    const rest = rel.slice(cwd.length);
+    const i = rest.indexOf('/');
+    if (i < 0) { files.push(b); continue; }
+    const name = rest.slice(0, i);
+    if (!folders.has(name)) folders.set(name, cwd + name + '/');
+  }
+  const fArr = [...folders.entries()].sort((a, b) => a[0].localeCompare(b[0], 'zh'));
+  let html = crumbsHTML();
+  if (!fArr.length && !files.length) {
+    return html + emptyHTML('这里没有符合条件的书', '换个筛选条件，或者回到上一层看看。');
+  }
+  if (S.cfg.shelf.view === 'grid') {
+    html += `<div class="grid">${fArr.map(([n, p], i) => folderCardHTML(n, p, i)).join('')}${files.map((b, i) => cardHTML(b, fArr.length + i)).join('')}</div>`;
+  } else {
+    const rows = fArr.map(([n, p], i) => folderRowHTML(n, p, i)).join('') + files.map(rowHTML).join('');
+    html += `<div class="row-head"><span></span><span>名称</span><span>进度</span><span>最近阅读</span><span>大小</span><span></span></div><div class="list">${rows}</div>`;
+  }
+  return html;
+}
+
+/* ---------- 合集模式：按条件归集 ---------- */
+const colWords = (s) => String(s || '').split(/[,，]/).map((x) => x.trim()).filter(Boolean);
+const colRanges = (s) => colWords(s).map((w) => {
+  const m = w.match(/^(\d+)\s*[-~—－到至]\s*(\d+)$/);
+  if (m) return [+m[1], +m[2]];
+  const n = parseInt(w, 10);
+  return isNaN(n) ? null : [n, n];
+}).filter(Boolean);
+const colSig = (c) => JSON.stringify([c.title, c.author, c.chapters, c.content, c.match]) + '|' + S.books.size + '|' + [...S.books.values()].reduce((n, b) => n + b.size, 0);
+const colCache = new Map();
+function colResult(c) {
+  const hit = colCache.get(c.id), sig = colSig(c);
+  if (hit && hit.sig === sig) return hit;
+  if (!hit || hit.busy !== sig) { colCache.set(c.id, { sig: '', busy: sig, ids: new Set(), len: 0, total: 0 }); runCollection(c, sig); }
+  return colCache.get(c.id);
+}
+async function runCollection(c, sig) {
+  const words = { title: colWords(c.title), author: colWords(c.author), content: colWords(c.content) };
+  const ranges = colRanges(c.chapters);
+  const all = c.match !== 'any';
+  const list = [...S.books.values()].filter((b) => !b.broken);
+  const ids = new Set(); let len = 0, done = 0;
+  const paint = () => { const cur = colCache.get(c.id); if (cur && cur.busy === sig) { cur.done = done; cur.total = list.length; cur.ids = new Set(ids); cur.len = len; } };
+  paint();
+  for (const b of list) {
+    if (colCache.get(c.id)?.busy !== sig) return;   // 条件改了，这一轮作废
+    const meta = (S.cfg.books[b.id] || {}).meta || {};
+    const checks = [];
+    if (words.title.length) { const hay = (b.title + ' ' + b.name).toLowerCase(); checks.push(words.title.some((w) => hay.includes(w.toLowerCase()))); }
+    if (words.author.length) { const au = String(meta.author || '').toLowerCase(); checks.push(!!au && words.author.some((w) => au.includes(w.toLowerCase()))); }
+    if (ranges.length) {
+      // 索引还没跑完时 meta 是空的，按章节数筛会全部落空，这里补一次真实值
+      let n = meta.chapters || 0;
+      if (!n) { try { n = (await Lib.getContent(b)).chapters.length; } catch (e) { n = 0; } }
+      checks.push(ranges.some(([a, z]) => n >= a && n <= z));
+    }
+    let pass = all ? checks.every(Boolean) : checks.some(Boolean);
+    // 内容条件是全文检索，放最后：all 模式前面都过了才查，any 模式前面都没中才查
+    if (words.content.length && (all ? pass : !pass)) {
+      const text = await bookText(b);
+      const hay = text.toLowerCase();
+      const hitC = words.content.some((w) => hay.includes(w.toLowerCase()));
+      pass = all ? (pass && hitC) : (pass || hitC);
+    }
+    if (pass) { ids.add(b.id); len += meta.length || 0; }
+    done++;
+    if (done % 5 === 0 || done === list.length) { paint(); }
+    if (done % 20 === 0 && done < list.length) renderShelf();
+    await new Promise((r) => setTimeout(r, 0));
+  }
+  colCache.set(c.id, { sig, ids, len, total: list.length, done: list.length });
+  renderShelf();
+}
+/* 正文只用来判断「包不包含」，读完即弃，别把几百本的全文攒在内存里 */
+async function bookText(b) {
+  try { const d = await Lib.getContent(b); return d.text || ''; } catch (e) { return ''; }
+}
+function newCollectionHTML(i) {
+  return `<article class="book book--new" data-new-collection tabindex="0" role="button" aria-label="创建合集" style="--i:${i}">
+    <div class="book-cover t-tilt"><div class="t-tilt-card">
+      <div class="cover" aria-hidden="true"><span class="cover-plus">+</span></div><div class="t-tilt-glare"></div>
+    </div></div>
+    <h3 class="book-title">创建合集</h3>
+    <div class="book-meta">按条件自动归集</div>
+  </article>`;
+}
+function collectionCardHTML(c, i) {
+  const r = colResult(c);
+  const busy = !r.sig;
+  const meta = busy ? (r.total ? `正在匹配 ${r.done || 0}/${r.total}` : '正在匹配…') : `${r.ids.size} 本 · ${fmt.wan(r.len)}`;
+  return `<article class="book" data-col="${esc(c.id)}" tabindex="0" role="button" aria-label="${esc(c.name)}" style="--i:${Math.min(i, 14)}">
+    <div class="book-cover t-tilt"><div class="t-tilt-card">
+      <div class="cover cover--folder" style="--c:var(--c${hashIdx(c.name || '集', 8)});--ang:${[150, 165, 180, 195][hashIdx(c.name + 'c', 4) - 1]}deg" aria-hidden="true">
+        <span class="cover-ghost">${esc((c.name || '集')[0])}</span>
+        <span class="cover-tag">合集</span>
+        <span class="cover-title">${esc(c.name)}</span>
+        <span class="cover-count">${busy ? '…' : r.ids.size + ' 本'}</span>
+      </div><div class="t-tilt-glare"></div>
+    </div></div>
+    <h3 class="book-title">${esc(c.name)}</h3>
+    <div class="book-meta">${meta}</div>
+  </article>`;
+}
+function collectionViewHTML(list) {
+  if (S.colId) return collectionDetailHTML(list);
+  const cols = S.cfg.collections || [];
+  let html = '';
+  if (!cols.length) html += `<p class="col-lead">把散落的书按条件自动归到一起：书名、作者、章节数、正文关键词，随便组合。</p>`;
+  if (S.cfg.shelf.view === 'grid') {
+    html += `<div class="grid">${newCollectionHTML(0)}${cols.map((c, i) => collectionCardHTML(c, i + 1)).join('')}</div>`;
+  } else {
+    const rows = `<div class="row" data-new-collection tabindex="0" role="button" style="--i:0"><div class="row-cover">${ic('plus')}</div><div style="min-width:0"><div class="row-title">创建合集</div><div class="row-sub">按条件自动归集</div></div><div class="row-prog"></div><div class="row-time"></div><div class="row-size"></div><div class="row-fav"></div></div>`
+      + cols.map((c, i) => { const r = colResult(c); return `<div class="row" data-col="${esc(c.id)}" tabindex="0" role="button" style="--i:${i + 1}"><div class="row-cover" style="--c:var(--c${hashIdx(c.name || '集', 8)})">${esc((c.name || '集')[0])}</div><div style="min-width:0"><div class="row-title">${esc(c.name)}</div><div class="row-sub">${r.sig ? r.ids.size + ' 本 · ' + fmt.wan(r.len) : '正在匹配…'}</div></div><div class="row-prog"></div><div class="row-time"></div><div class="row-size">${r.sig ? fmt.wan(r.len) : ''}</div><div class="row-fav"></div></div>`; }).join('');
+    html += `<div class="row-head"><span></span><span>合集</span><span></span><span></span><span>字数</span><span></span></div><div class="list">${rows}</div>`;
+  }
+  return html;
+}
+function collectionDetailHTML() {
+  const c = (S.cfg.collections || []).find((x) => x.id === S.colId);
+  if (!c) { S.colId = null; return collectionViewHTML(); }
+  const r = colResult(c);
+  const hit = [...S.books.values()].filter((b) => r.ids.has(b.id) && stateOk(b));
+  const conds = [colWords(c.title).length && `书名含「${esc(colWords(c.title).join('、'))}」`, colWords(c.author).length && `作者含「${esc(colWords(c.author).join('、'))}」`, colWords(c.chapters).length && `章节 ${esc(c.chapters)}`, colWords(c.content).length && `正文含「${esc(colWords(c.content).join('、'))}」`].filter(Boolean).join(c.match === 'any' ? ' 或 ' : ' 且 ');
+  let html = `<div class="crumbs"><a data-col-back>合集</a><span class="sep">›</span><b>${esc(c.name)}</b></div>`;
+  html += `<div class="banner">${ic('book')}<span><b>${esc(c.name)}</b> · ${r.sig ? `${r.ids.size} 本 · ${fmt.wan(r.len)}` : '正在匹配…'}${conds ? `<br><span style="opacity:.72">${conds}</span>` : ''}</span><div class="spacer"></div><button class="btn btn--sm btn--ghost" data-col-edit="${esc(c.id)}">${ic('settings')} 编辑</button><button class="btn btn--sm btn--ghost btn--danger" data-col-del="${esc(c.id)}">${ic('trash')} 删除</button></div>`;
+  if (!r.sig) return html + `<p class="col-lead">正在翻正文，书多的时候要等一会儿…</p>`;
+  if (!hit.length) return html + emptyHTML('没有符合条件的书', '改改筛选条件，或者换个筛选。');
+  html += S.cfg.shelf.view === 'grid' ? `<div class="grid">${hit.map(cardHTML).join('')}</div>` : listHTML(hit);
+  return html;
+}
+/* 创建 / 编辑合集的弹窗 */
+function openCollectionDialog(id) {
+  const cur = id ? (S.cfg.collections || []).find((c) => c.id === id) : null;
+  const c = cur || { name: '', title: '', author: '', chapters: '', content: '', match: 'all' };
+  Modal.show({
+    title: cur ? '编辑合集' : '创建智能合集',
+    body: `<div class="col-form">
+      <div class="set-row"><label>合集名称</label><input class="field" id="col-name" value="${esc(c.name)}" placeholder="例如：金庸武侠"></div>
+      <div class="set-row"><label>书名包含</label><input class="field" id="col-title" value="${esc(c.title)}" placeholder="多个用英文逗号隔开"></div>
+      <div class="set-row"><label>作者包含</label><input class="field" id="col-author" value="${esc(c.author)}" placeholder="多个用英文逗号隔开"></div>
+      <div class="set-row"><label>章节区间</label><input class="field" id="col-chap" value="${esc(c.chapters)}" placeholder="如 10-50，多个用逗号隔开"></div>
+      <div class="set-row"><label>内容包含</label><input class="field" id="col-content" value="${esc(c.content)}" placeholder="跨书全文检索，较慢"></div>
+      <div class="set-row"><label>筛选方式</label><div class="col-seg" id="col-match">
+        <button data-v="all" aria-pressed="${c.match !== 'any'}">必须全部满足</button>
+        <button data-v="any" aria-pressed="${c.match === 'any'}">任一条件满足</button>
+      </div></div>
+      <p class="hint">每个填空里可以写多个词，用英文逗号隔开，命中任意一个就算。合集名称留空会按条件自动起名。</p>
+    </div>`,
+    foot: `<button class="btn btn--ghost" data-act="col-cancel">取消</button><button class="btn btn--accent" id="col-ok">${cur ? '保存' : '创建'}</button>`,
+  });
+  let match = c.match === 'any' ? 'any' : 'all';
+  $$('#col-match button').forEach((b) => (b.onclick = () => { match = b.dataset.v; $$('#col-match button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); }));
+  $('[data-act="col-cancel"]', $('#modal')).onclick = () => Modal.close();
+  $('#col-ok').onclick = () => {
+    const val = (sel) => $('#' + sel).value.trim();
+    const nc = { name: val('col-name'), title: val('col-title'), author: val('col-author'), chapters: val('col-chap'), content: val('col-content'), match };
+    if (!colWords(nc.title).length && !colWords(nc.author).length && !colWords(nc.chapters).length && !colWords(nc.content).length) { Toast.show('至少填一个筛选条件', { icon: 'info' }); return; }
+    if (!nc.name) nc.name = autoColName(nc);
+    if (cur) Object.assign(cur, nc);
+    else { nc.id = 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 4); nc.at = Date.now(); (S.cfg.collections ||= []).push(nc); }
+    colCache.clear(); Store.schedule(); Modal.close(); S.cfg.shelf.mode = 'collection'; S.colId = null;
+    modeTabs && modeTabs.set('collection', false);
+    renderShelf();
+    Toast.show(cur ? '合集已更新' : `已创建合集「${nc.name}」`);
+  };
+}
+function autoColName(c) {
+  const t = colWords(c.title), a = colWords(c.author), ch = colWords(c.chapters), ct = colWords(c.content);
+  if (t.length) return t.slice(0, 2).join('、');
+  if (a.length) return a.slice(0, 2).join('、') + ' 的书';
+  if (ch.length) return '章节 ' + ch[0];
+  if (ct.length) return '含「' + ct[0] + '」';
+  return '未命名合集';
 }
 
 /* ---------- 扫描 / 索引 ---------- */
@@ -3303,6 +3569,22 @@ function bindShelf() {
   const wrap = $('#wrap');
   wrap.addEventListener('click', (e) => {
     const act = e.target.closest('[data-act]'); if (act) { const a = act.dataset.act; try { if (a === 'pick') pickFolder(); else if (a === 'pick-files') pickFiles(); else if (a === 'pick-ro') pickReadOnly(); else if (a === 'rescan') scan(); else if (a === 'reauth') reauth(); else if (a === 'demo') loadDemo(act); } catch (err) { Toast.show('操作失败：' + (err.message || err.name), { icon: 'info' }); } return; }
+    const folder = e.target.closest('[data-folder]'); if (folder) { S.cwd = folder.dataset.folder; renderShelf(); return; }
+    const crumb = e.target.closest('[data-crumb]'); if (crumb) { S.cwd = crumb.dataset.crumb || ''; renderShelf(); return; }
+    if (e.target.closest('[data-new-collection]')) { openCollectionDialog(null); return; }
+    const cedit = e.target.closest('[data-col-edit]'); if (cedit) { openCollectionDialog(cedit.dataset.colEdit); return; }
+    const cdel = e.target.closest('[data-col-del]');
+    if (cdel) {
+      const id = cdel.dataset.colDel, col = (S.cfg.collections || []).find((x) => x.id === id);
+      Modal.show({ title: '删除合集？', small: true, body: `<p>「${esc(col ? col.name : '这个合集')}」只是筛选出来的结果，删掉不会动书本身。</p>`, foot: `<button class="btn btn--danger" data-act="yes">${ic('trash')} 删除</button><button class="btn" data-act="no">取消</button>` });
+      $$('[data-act]', $('#modal-foot')).forEach((x) => (x.onclick = () => {
+        if (x.dataset.act === 'yes') { S.cfg.collections = (S.cfg.collections || []).filter((y) => y.id !== id); colCache.delete(id); S.colId = null; Store.schedule(); renderShelf(); Toast.show('合集已删除'); }
+        Modal.close();
+      }));
+      return;
+    }
+    const cback = e.target.closest('[data-col-back]'); if (cback) { S.colId = null; renderShelf(); return; }
+    const colEl = e.target.closest('[data-col]'); if (colEl) { S.colId = colEl.dataset.col; renderShelf(); return; }
     const fav = e.target.closest('.book-fav'); if (fav) { const b = S.books.get(fav.closest('[data-id]').dataset.id); e.stopPropagation(); toggleFav(b, fav); return; }
     const rfav = e.target.closest('.row-fav'); if (rfav) { const b = S.books.get(rfav.closest('[data-id]').dataset.id); e.stopPropagation(); const c = bookCfg(b.id); c.favorite = !c.favorite; Store.schedule(); renderShelf(); return; }
     const more = e.target.closest('.book-more'); if (more) { e.stopPropagation(); bookMenu(S.books.get(more.closest('[data-id]').dataset.id), more); return; }
@@ -3312,7 +3594,7 @@ function bindShelf() {
     const c = S.cfg.books[b.id];
     Reader.open(b, (c && c.progress) || { c: 0, o: 0 });
   });
-  wrap.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('[data-id]')) { e.preventDefault(); e.target.click(); } });
+  wrap.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('[data-id],[data-folder],[data-col],[data-new-collection]')) { e.preventDefault(); e.target.click(); } });
   wrap.addEventListener('contextmenu', (e) => { const el = e.target.closest('[data-id]'); if (!el) return; e.preventDefault(); const b = S.books.get(el.dataset.id); if (b) bookMenu(b, { getBoundingClientRect: () => ({ left: e.clientX, right: e.clientX, top: e.clientY, bottom: e.clientY, width: 0, height: 0 }) }); });
   // 书卡 3D 倾斜
   const MAX = 9;
@@ -3366,8 +3648,16 @@ function bindShelf() {
     if (!files.length) { Toast.show('没有选到 txt 文件', { icon: 'info' }); return; }
     try { await useFilesSource(files); } catch (err) { Toast.show('导入失败：' + (err.message || err.name), { icon: 'info' }); }
   });
-  $('#filter-tabs').innerHTML = `<span class="t-tabs-pill" aria-hidden="true"></span>` + FILTERS.map(([k, n]) => `<button class="t-tab" role="tab" data-val="${k}" aria-selected="${k === 'all'}">${n}<span class="cnt"></span></button>`).join('');
-  filterTabs = initTabs($('#filter-tabs'), (v) => { S.cfg.shelf.filter = v; Store.schedule(); renderShelf(); });
+  const sh0 = S.cfg.shelf;
+  $('#mode-tabs').innerHTML = `<span class="t-tabs-pill" aria-hidden="true"></span>` + MODES.map(([k, n]) => `<button class="t-tab" role="tab" data-val="${k}" aria-selected="${k === (sh0.mode || 'book')}">${n}</button>`).join('');
+  modeTabs = initTabs($('#mode-tabs'), (v) => { S.cfg.shelf.mode = v; S.cwd = ''; S.colId = null; Store.schedule(); renderShelf(); });
+  $('#filter-tabs').innerHTML = `<span class="t-tabs-pill" aria-hidden="true"></span>` + FILTERS.filter(([k]) => k !== 'all').map(([k, n]) => `<button class="t-tab" role="tab" data-val="${k}" aria-selected="${k === sh0.filter}" title="${n}（再点一次取消筛选）">${n}<span class="cnt"></span></button>`).join('');
+  filterTabs = initTabs($('#filter-tabs'), (v) => {
+    // 再点一次已选中的筛选项 = 取消筛选（原来那个「全部」胶囊让位给模式切换了）
+    S.cfg.shelf.filter = (S.cfg.shelf.filter === v) ? 'all' : v;
+    filterTabs.set(S.cfg.shelf.filter === 'all' ? null : S.cfg.shelf.filter, false);
+    Store.schedule(); renderShelf();
+  });
   viewTabs = initTabs($('#view-tabs'), (v) => { S.cfg.shelf.view = v; Store.schedule(); renderShelf(); });
   viewTabs.set(S.cfg.shelf.view, false, false);
   systemDark.addEventListener('change', () => { if (S.cfg.shelf.theme === 'auto') applyShelfTheme(); });
@@ -4093,6 +4383,7 @@ window.addEventListener('unhandledrejection', (e) => { if (!booted) bootFail(e.r
   $('#search-input').value = ''; S.query = '';
   if (S.srcs.length) await scan(); else renderShelf();
   filterTabs.set(S.cfg.shelf.filter, false, false);
+  modeTabs.set(S.cfg.shelf.mode || 'book', false, false);
   // 调试/自动化入口：window.Zhijian
   window.Zhijian = { S, Lib, Reader, scan, useFilesSource, openDirectory, addDirSource, addFilesSource, loadDemo, saveSrcs, syncPrimary, applyShelfTheme, reset: resetApp };
  } catch (e) {
