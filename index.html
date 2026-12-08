@@ -2050,7 +2050,7 @@ s.parentNode.insertBefore(hm, s);
     <span class="sf-lead">纸湖是开源项目（AGPL-3.0），源码与版本更新在</span>
     <span class="sf-lead-sm">AGPL-3.0 · 源码在</span>
     <a href="https://github.com/bizihucom/zihu" target="_blank" rel="noopener noreferrer">github.com/bizihucom/zihu</a>
-    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v1.8.0</a>
+    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v1.8.1</a>
   </footer>
 </div>
 
@@ -2479,7 +2479,7 @@ const IDENT_SHOW = { seal: '印章字', text: '名称与副标题', stats: '头�
 /* ---------- 版本：跟随 GitHub 仓库的最新 tag ---------- */
 const REPO = 'bizihucom/zihu';
 const REPO_URL = 'https://github.com/' + REPO;
-const APP_VER = '1.8.0';   // 离线兜底；发新 tag 时同步这里的数字
+const APP_VER = '1.8.1';   // 离线兜底；发新 tag 时同步这里的数字
 let GH_TAG = '';
 const verText = () => GH_TAG || ('v' + APP_VER);
 const verHref = () => (GH_TAG ? `${REPO_URL}/releases/tag/${GH_TAG}` : `${REPO_URL}/releases`);
@@ -3064,7 +3064,9 @@ function renderShelf() {
   if (S.scanning) { wrap.innerHTML = skeletonHTML; return; }
   if (!S.books.size) {
     if (S.fs.seq || S.fs.books.size) fsReset('');
-    wrap.innerHTML = (S.srcs.length ? emptyHTML('这个位置里没有 txt 文件', NEEDS_FILES ? '换一批文件，或点上面的按钮重新选择。' : '再添加一个文件夹，或者直接把 txt 拖进来。', `${NEEDS_FILES ? '' : `<button class="btn" data-act="pick">${ic('folder')} 添加文件夹</button>`}<button class="btn ${NEEDS_FILES ? '' : 'btn--ghost'}" data-act="pick-files">${ic('upload')} 添加文件</button><button class="btn btn--ghost" data-act="rescan">${ic('refresh')} 重新扫描</button>`) : heroHTML())
+    // 来源全被「隐藏」时不算空目录：直接回到首屏，省得看见一句「这里没有 txt」
+    const hasSrc = S.srcs.some((s) => s.enabled);
+    wrap.innerHTML = (hasSrc ? emptyHTML('这个位置里没有 txt 文件', NEEDS_FILES ? '换一批文件，或点上面的按钮重新选择。' : '再添加一个文件夹，或者直接把 txt 拖进来。', `${NEEDS_FILES ? '' : `<button class="btn" data-act="pick">${ic('folder')} 添加文件夹</button>`}<button class="btn ${NEEDS_FILES ? '' : 'btn--ghost'}" data-act="pick-files">${ic('upload')} 添加文件</button><button class="btn btn--ghost" data-act="rescan">${ic('refresh')} 重新扫描</button>`) : heroHTML())
       + (S.pendingDir ? `<div class="banner">${ic('info')}<span>上次打开的「<b>${esc(S.pendingDir.name)}</b>」需要重新授权才能访问。</span><div class="spacer"></div><button class="btn btn--sm" data-act="reauth">${ic('folder-open')} 继续使用</button><button class="btn btn--sm btn--ghost" data-act="pick">换个位置</button></div>` : '')
       + brokenBannerHTML();
     requestAnimationFrame(() => requestAnimationFrame(() => $('#hero-text')?.classList.add('is-shown')));
