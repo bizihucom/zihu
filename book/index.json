@@ -1,7 +1,8 @@
 {
-  "v": 1,
+  "v": 2,
   "books": [
     { "title": "古文观止·选", "file": "guwen.txt" },
-    { "title": "诗经·选", "file": "shijing.txt" }
+    { "title": "诗经·选", "file": "shijing.txt" },
+    { "title": "收手吧，阿祖", "file": "me.txt" }
   ]
 }

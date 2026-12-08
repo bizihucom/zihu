@@ -1927,7 +1927,7 @@ s.parentNode.insertBefore(hm, s);
     <span class="sf-lead">纸湖是开源项目（AGPL-3.0），源码与版本更新在</span>
     <span class="sf-lead-sm">AGPL-3.0 · 源码在</span>
     <a href="https://github.com/bizihucom/zihu" target="_blank" rel="noopener noreferrer">github.com/bizihucom/zihu</a>
-    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v1.6.1</a>
+    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v1.6.2</a>
   </footer>
 </div>
 
@@ -2218,7 +2218,7 @@ const IDENT_SHOW = { seal: '印章字', text: '名称与副标题', stats: '头�
 /* ---------- 版本：跟随 GitHub 仓库的最新 tag ---------- */
 const REPO = 'bizihucom/zihu';
 const REPO_URL = 'https://github.com/' + REPO;
-const APP_VER = '1.6.1';   // 离线兜底；发新 tag 时同步这里的数字
+const APP_VER = '1.6.2';   // 离线兜底；发新 tag 时同步这里的数字
 let GH_TAG = '';
 const verText = () => GH_TAG || ('v' + APP_VER);
 const verHref = () => (GH_TAG ? `${REPO_URL}/releases/tag/${GH_TAG}` : `${REPO_URL}/releases`);
@@ -2666,7 +2666,7 @@ function heroHTML() {
       <p class="hero-note t-stagger-line t-stagger-line--4">${NEEDS_FILES
         ? `支持一次多选，也可以直接选整个文件夹。<span class="note-b">文件只在本机读取，不会上传。</span>`
         : `推荐使用 Chrome / Edge，可直接读写文件夹里的<span style="white-space:nowrap">「${CONFIG_NAME}」</span>。<span class="note-b">其他浏览器或只读方式也能阅读，进度暂存在浏览器里，可在设置中导出。</span>`}</p>
-      ${CAN_DEMO ? `<button class="hero-demo t-stagger-line t-stagger-line--5" data-act="demo">没有书？先读两本示例 →</button>` : ''}
+      ${CAN_DEMO ? `<button class="hero-demo t-stagger-line t-stagger-line--5" data-act="demo">没有书？先读示例 →</button>` : ''}
     </div>
     <div class="hero-steps"><div class="hero-step">${ic('folder')} ${NEEDS_FILES ? '选择 txt' : '选择文件夹'}</div><div class="hero-step">${ic('toc')} 自动扫描分章</div><div class="hero-step">${ic('book')} 点击即读</div></div>
   </div></div>`;
@@ -2943,14 +2943,14 @@ async function useFilesSource(files) {
     setTimeout(() => Toast.show(S.filesSaved ? '书单已记住；请勿移动或删除 txt 原件，否则要重新导入' : '这个浏览器记不住文件列表，下次打开需要重新导入', { icon: 'info' }), 1500);
   }
 }
-/* ---------- 示例书：仓库 book/ 里的公版书，免导入直接读 ---------- */
+/* ---------- 示例书：仓库 book/ 里的书，免导入直接读 ---------- */
 /* 静态站不提供目录列表，所以靠 book/index.json 这份清单；清单里的 v 变了才重新下载。
    下载完包成 File，之后走的就是普通「文件来源」那条路，扫描、分章、进度全部复用。 */
 const DEMO_DIR = 'book/';
 const DEMO_VER_KEY = 'zj.demo.v';
 const demoSource = () => S.srcs.find((s) => s.demo);
 async function loadDemo(btn) {
-  const label = '没有书？先读两本示例 →';
+  const label = '没有书？先读示例 →';
   const say = (t) => { if (btn) btn.textContent = t; };
   try {
     say('正在取示例书…');
@@ -3060,7 +3060,7 @@ function demoRowHTML() {
   if (!CAN_DEMO || demoSource()) return '';
   return `<div class="set-item src-row">
     <input type="checkbox" class="src-ck" data-src-on="${DEMO_ROW_ID}" aria-label="加入示例书">
-    <div class="set-item-text"><b>示例书</b><span>随附的两本公版书，勾选后下载到书架</span></div>
+    <div class="set-item-text"><b>示例书</b><span>随附的示例书，勾选后下载到书架</span></div>
   </div>`;
 }
 function showSettings() {
