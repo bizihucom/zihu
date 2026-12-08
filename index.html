@@ -733,7 +733,9 @@ html.no-seal.no-text .brand { display: none; }
 .toolbar .spacer { flex: 1; }
 
 /* 书架统计：一行等分居中，可点的格子兼作筛选 */
-.statrow { display: flex; justify-content: center; padding: 0 28px 14px; }
+.statrow { display: flex; justify-content: center; padding: 0 28px 14px; max-height: 260px; transition: max-height .26s ease, opacity .16s ease, padding .26s ease; }
+/* 向下翻列表时收起，向上翻再放出来 */
+.statrow.is-tucked { max-height: 0; opacity: 0; padding-top: 0; padding-bottom: 0; overflow: hidden; pointer-events: none; }
 .stats { display: flex; align-items: stretch; justify-content: space-between; gap: clamp(6px, 1.2vw, 18px); width: 100%; max-width: 1240px; }
 .stat { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 3px; min-width: 0; flex: 1 1 0; padding: 4px 6px; border-radius: 10px; }
 .stat--filter { cursor: pointer; transition: background-color .16s ease, color .16s ease; }
@@ -1423,8 +1425,8 @@ html { -webkit-text-size-adjust: 100%; }
   .topbar .t-tt-group #btn-sort, .topbar .t-tt-group #btn-theme { display: none; }
   .topbar #btn-pick { height: 36px; padding: 0 12px; font-size: 13px; gap: 6px; }
   .src-chip { display: none; }
-  /* 模式与筛选两组胶囊：窄屏放不下一行就各自换行，别把页面撑出横向滚动 */
-  .toolbar { padding: 2px 14px 10px; gap: 10px; row-gap: 8px; flex-wrap: wrap; }
+  /* 模式胶囊：和上面的搜索框留出呼吸感 */
+  .toolbar { padding: 14px 14px 10px; gap: 10px; row-gap: 8px; flex-wrap: wrap; }
   .toolbar .t-tabs { flex: 0 1 auto; max-width: 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
   .toolbar .t-tabs::-webkit-scrollbar { display: none; }
   .toolbar .t-tab { flex: 0 0 auto; }
@@ -1972,7 +1974,7 @@ s.parentNode.insertBefore(hm, s);
     <span class="sf-lead">纸湖是开源项目（AGPL-3.0），源码与版本更新在</span>
     <span class="sf-lead-sm">AGPL-3.0 · 源码在</span>
     <a href="https://github.com/bizihucom/zihu" target="_blank" rel="noopener noreferrer">github.com/bizihucom/zihu</a>
-    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v1.7.5</a>
+    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v1.7.6</a>
   </footer>
 </div>
 
@@ -2265,7 +2267,7 @@ const IDENT_SHOW = { seal: '印章字', text: '名称与副标题', stats: '头�
 /* ---------- 版本：跟随 GitHub 仓库的最新 tag ---------- */
 const REPO = 'bizihucom/zihu';
 const REPO_URL = 'https://github.com/' + REPO;
-const APP_VER = '1.7.5';   // 离线兜底；发新 tag 时同步这里的数字
+const APP_VER = '1.7.6';   // 离线兜底；发新 tag 时同步这里的数字
 let GH_TAG = '';
 const verText = () => GH_TAG || ('v' + APP_VER);
 const verHref = () => (GH_TAG ? `${REPO_URL}/releases/tag/${GH_TAG}` : `${REPO_URL}/releases`);
@@ -2779,6 +2781,12 @@ function syncFavCount() {
   el.textContent = n ? n : '';
   if (S.cfg.shelf.mode === 'fav') requestAnimationFrame(() => modeTabs && modeTabs.snap());
 }
+let statTucked = false, statLastTop = 0;
+function setStatTucked(v) {
+  if (v === statTucked) return;
+  statTucked = v;
+  const row = $('#statrow'); if (row) row.classList.toggle('is-tucked', v);
+}
 function renderShelf() {
   const wrap = $('#wrap'); const sh = S.cfg.shelf;
   renderStats();
@@ -2828,6 +2836,9 @@ function renderShelf() {
   // 扫描完成或换了文件夹后，关键词还在就补一次全文检索
   const want = S.query.trim();
   if (mode === 'book' && want.length >= FS_MIN && S.fs.q !== want && !S.fs.running) fsQueue();
+  // 列表回到顶部（换模式、清搜索）时统计块重新露面
+  const ce = $('#content');
+  if (ce && ce.scrollTop <= 6) { statLastTop = 0; setStatTucked(false); }
 }
 
 /* ---------- 文件夹模式：按目录归堆 ---------- */
@@ -3718,6 +3729,14 @@ function bindShelf() {
   viewTabs.set(S.cfg.shelf.view, false, false);
   systemDark.addEventListener('change', () => { if (S.cfg.shelf.theme === 'auto') applyShelfTheme(); });
   window.addEventListener('resize', () => { viewTabs && viewTabs.snap(); });
+  // 统计块随滚动收放：向下翻收起，向上翻恢复
+  $('#content').addEventListener('scroll', () => {
+    const el = $('#content'), y = el.scrollTop, d = y - statLastTop;
+    statLastTop = y;
+    if (y <= 6) { setStatTucked(false); return; }
+    if (Math.abs(d) < 5) return;
+    setStatTucked(d > 0);
+  }, { passive: true });
 
   // 拖放
   const drop = $('#drop'); let depth = 0;
