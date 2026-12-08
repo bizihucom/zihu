@@ -1093,7 +1093,8 @@ html.no-seal.no-text .brand { display: none; }
   background: var(--rd-bg); color: var(--rd-fg);
   font-family: var(--rd-font, var(--font-serif)); font-size: var(--rd-size, 18px); line-height: var(--rd-lh, 1.9); letter-spacing: var(--rd-ls, 0em);
   animation: reader-in var(--modal-open-dur) var(--modal-ease) both;
-  --rd-px: 72px; --rd-pt: 64px; --rd-pb: 58px; --rd-gap: calc(var(--rd-px) + 48px); --rd-pp: .9em;
+  --rd-pl: 72px; --rd-pr: 72px; --rd-pt: 64px; --rd-pb: 58px;
+  --rd-gap: calc(var(--rd-pl) + var(--rd-pr) + 24px); --rd-pp: .9em;
   --rd-bar-bg: color-mix(in oklch, var(--rd-bg) 80%, transparent);
   --shadow-1: 0 1px 2px rgb(0 0 0 / .12); --shadow-2: 0 2px 6px rgb(0 0 0 / .14), 0 14px 36px rgb(0 0 0 / .28);
 }
@@ -1101,7 +1102,7 @@ html.no-seal.no-text .brand { display: none; }
 .reader.is-leaving { animation: reader-out var(--modal-close-dur) var(--modal-ease) both; }
 @keyframes reader-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: scale(1.01); } }
 
-.rd-viewport { position: relative; flex: 1; min-height: 0; overflow: hidden; padding: var(--rd-pt) var(--rd-px) var(--rd-pb); user-select: text; -webkit-user-select: text; cursor: default; }
+.rd-viewport { position: relative; flex: 1; min-height: 0; overflow: hidden; padding: var(--rd-pt) var(--rd-pr) var(--rd-pb) var(--rd-pl); user-select: text; -webkit-user-select: text; cursor: default; }
 .reader[data-mode="scroll"] .rd-viewport { overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; }
 .rd-flow {
   position: relative; height: 100%;
@@ -1172,8 +1173,8 @@ html.no-seal.no-text .brand { display: none; }
 
 /* 页脚状态（隐藏工具栏时显示） */
 .rd-status { position: absolute; bottom: 18px; z-index: 4; font-family: var(--font-sans); font-size: 12px; color: var(--rd-muted); letter-spacing: .02em; opacity: 0; pointer-events: none; transition: opacity var(--duration-medium) var(--ease-out); font-variant-numeric: tabular-nums; max-width: 40%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rd-status--l { left: var(--rd-px); }
-.rd-status--r { right: var(--rd-px); }
+.rd-status--l { left: var(--rd-pl); }
+.rd-status--r { right: var(--rd-pr); }
 .reader.chrome-off .rd-status { opacity: .8; }
 .reader:not(.chrome-off) .rd-hairline { opacity: 0; }
 .rd-hairline { transition: transform var(--duration-medium) var(--ease-smooth-out), opacity var(--duration-medium) var(--ease-out); }
@@ -1358,14 +1359,14 @@ html.no-seal.no-text .brand { display: none; }
 .rd-curtain-inner .btn { background: #f4efe4; color: oklch(0.25 0.012 60); border-color: transparent; }
 
 @media (max-width: 700px) {
-  .reader { --rd-px: 22px; --rd-pt: 56px; --rd-pb: 52px; --rd-gap: calc(var(--rd-px) + 28px); }
+  .reader { --rd-pl: 22px; --rd-pr: 22px; --rd-pt: 56px; --rd-pb: 52px; --rd-gap: calc(var(--rd-pl) + var(--rd-pr) + 24px); }
   .rd-bar--top { padding: 0 8px; }
   .rd-bar--bottom { padding: 4px 12px 8px; }
   .rd-actions .rbtn { min-width: 48px; font-size: 11px; padding: 0 6px; }
   .rd-panel { top: 52px; width: min(340px, 92vw); }
   .rd-status { bottom: 14px; }
-  .rd-status--l { left: 22px; }
-  .rd-status--r { right: 22px; }
+  .rd-status--l { left: var(--rd-pl); }
+  .rd-status--r { right: var(--rd-pr); }
 }
 
 /* ---------- 手机端适配 ---------- */
@@ -1929,7 +1930,7 @@ s.parentNode.insertBefore(hm, s);
     <span class="sf-lead">纸湖是开源项目（AGPL-3.0），源码与版本更新在</span>
     <span class="sf-lead-sm">AGPL-3.0 · 源码在</span>
     <a href="https://github.com/bizihucom/zihu" target="_blank" rel="noopener noreferrer">github.com/bizihucom/zihu</a>
-    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v1.6.3</a>
+    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v1.6.4</a>
   </footer>
 </div>
 
@@ -2220,7 +2221,7 @@ const IDENT_SHOW = { seal: '印章字', text: '名称与副标题', stats: '头�
 /* ---------- 版本：跟随 GitHub 仓库的最新 tag ---------- */
 const REPO = 'bizihucom/zihu';
 const REPO_URL = 'https://github.com/' + REPO;
-const APP_VER = '1.6.3';   // 离线兜底；发新 tag 时同步这里的数字
+const APP_VER = '1.6.4';   // 离线兜底；发新 tag 时同步这里的数字
 let GH_TAG = '';
 const verText = () => GH_TAG || ('v' + APP_VER);
 const verHref = () => (GH_TAG ? `${REPO_URL}/releases/tag/${GH_TAG}` : `${REPO_URL}/releases`);
@@ -2300,7 +2301,10 @@ const SKIN_PAPER = {
   mono: { light: 'mono-white', dark: 'mono-black' },
 };
 const themeById = (id) => THEMES.find((t) => t.id === id) || THEMES[0];
-const MARGINS = [{ name: '窄', px: 36 }, { name: '适中', px: 72 }, { name: '宽', px: 120 }];
+/* 页边距三档：按屏幕宽度换一套数值，窄屏不再一律压到同一个数（那样三档看起来完全没区别） */
+const MARGIN_NAMES = ['窄', '适中', '宽'];
+const MARGIN_TIERS = [[560, [16, 26, 40]], [900, [26, 48, 76]], [Infinity, [36, 72, 120]]];
+const marginLR = (i) => (MARGIN_TIERS.find(([w]) => innerWidth < w) || MARGIN_TIERS[2])[1][clamp(i | 0, 0, 2)];
 
 const S = {
   cfg: JSON.parse(JSON.stringify(DEFAULTS)),
@@ -3378,10 +3382,11 @@ function applySettings() {
   r.dataset.theme = s.theme; r.dataset.mode = s.mode; r.dataset.anim = s.anim;
   r.style.setProperty('--rd-size', s.size + 'px'); r.style.setProperty('--rd-lh', s.lh); r.style.setProperty('--rd-ls', s.ls + 'em'); r.style.setProperty('--rd-pp', s.pp + 'em');
   r.style.setProperty('--rd-font', (FONTS[s.font] || FONTS.serif).family);
-  // 页边距按屏幕宽度收敛：窄屏下不能让「宽」档吃掉正文
-  const basePx = (MARGINS[s.margin] || MARGINS[1]).px;
-  const capPx = Math.max(16, Math.min(innerWidth * 0.09, 200));
-  r.style.setProperty('--rd-px', Math.round(Math.min(basePx, capPx)) + 'px');
+  // 页边距：三档随屏幕宽度换一套数值
+  const lr = marginLR(s.margin);
+  const capLR = Math.max(24, Math.round(innerWidth * 0.4));
+  r.style.setProperty('--rd-pl', Math.round(clamp(lr, 0, capLR)) + 'px');
+  r.style.setProperty('--rd-pr', Math.round(clamp(lr, 0, capLR)) + 'px');
   r.style.setProperty('--rd-w', (s.w || 0) + 'px');
   r.style.textAlign = 'justify';
 }
@@ -3823,7 +3828,7 @@ const Reader = {
         ${slider('lh', '行距', 1.3, 2.6, 0.05, s.lh, (v) => (+v).toFixed(2), '')}
         ${slider('pp', '段距', 0, 2, 0.1, s.pp, (v) => (+v).toFixed(1), 'em')}
         ${slider('ls', '字距', 0, 0.2, 0.01, s.ls, (v) => Math.round(v * 100), '')}</div>
-      <div class="set-group"><h4>${ic('move-h')} 版心与翻页</h4>${seg('margin', MARGINS.map((m, i) => ({ v: i, n: '页边距·' + m.name })), s.margin)}
+      <div class="set-group"><h4>${ic('move-h')} 版心与翻页</h4>${seg('margin', MARGIN_NAMES.map((n, i) => ({ v: i, n: '页边距·' + n })), s.margin)}
         ${seg('mode', [{ v: 'page', n: '左右分页' }, { v: 'scroll', n: '上下滚动' }], s.mode)}
         ${toggle('anim', '翻页过渡动画', s.anim === 'slide', '关闭后翻页更干脆')}
         ${MOBILE ? '' : toggle('wheel', '鼠标滚轮翻页', s.wheel)}${toggle('tap', '点击两侧翻页', s.tapZone, '中间区域显示/隐藏工具栏')}</div>
