@@ -1407,6 +1407,327 @@ html { -webkit-text-size-adjust: 100%; }
   .reader { opacity: 1; transform: none; }
   .rd-panel[data-open="true"] { transform: none; filter: none; }
 }
+
+/* ---------- 9. 界面风格：Aerial（可选的第二套皮肤） ----------
+   参数取自 https://github.com/pengchujin/aerial-tv（仿 tvOS 的 Android TV 桌面）：
+   Palette / Motion 见 ui/theme/Theme.kt，玻璃边缘见 ui/components/LiquidGlass.kt。
+     · 颜色  Label #FFF · SecondaryLabel rgba(235,235,245,.6) · Hairline rgba(255,255,255,.1) · 系统蓝 #0A84FF
+     · 动效  EaseOut cubic-bezier(.23,1,.32,1) · 面板 Drawer cubic-bezier(.32,.72,0,1)
+     · 质感  毛玻璃 + 顶部 10% 白 sheen + 左上亮、右下暗的 1px 边
+   只换皮：不改任何结构与交互，阅读器正文的配色仍由「背景」单独控制。 */
+
+/* 分段控件（通用，两套皮肤共用） */
+.segbar { display: inline-flex; gap: 2px; padding: 2px; border-radius: 9px; background: var(--surface-2); flex: none; }
+.segbar button {
+  height: 30px; min-width: 54px; padding: 0 12px; border-radius: 7px; font-size: 13px; color: var(--ink-2); white-space: nowrap;
+  transition: background var(--duration-quick) var(--ease-out), color var(--duration-quick) var(--ease-out), box-shadow var(--duration-quick) var(--ease-out);
+}
+.segbar button:hover { color: var(--ink); }
+.segbar button[aria-pressed="true"] {
+  background: var(--surface); color: var(--ink); font-weight: 500;
+  box-shadow: 0 1px 2px rgb(0 0 0 / .12), 0 0 0 .5px rgb(0 0 0 / .05);
+}
+html[data-mode="dark"] .segbar button[aria-pressed="true"] { background: oklch(0.36 0.012 70); box-shadow: 0 1px 2px rgb(0 0 0 / .4); }
+html[data-skin="aerial"][data-mode="dark"] .segbar button[aria-pressed="true"] { background: #48484A; box-shadow: 0 1px 2px rgb(0 0 0 / .4), 0 0 0 .5px rgb(255 255 255 / .06); }
+@media (max-width: 560px) {
+  .set-item--seg { flex-wrap: wrap; }
+  .set-item--seg .segbar { width: 100%; margin-top: 8px; }
+  .set-item--seg .segbar button { flex: 1; }
+}
+
+html[data-skin="aerial"] {
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro SC", "PingFang SC", "Helvetica Neue", "HarmonyOS Sans SC", "MiSans", "Microsoft YaHei", sans-serif;
+  --font-serif: var(--font-sans);            /* tvOS 全无衬线：书名、印章一并回到系统字体 */
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 20px;
+  --ease-smooth-out: cubic-bezier(.23, 1, .32, 1);   /* Motion.EaseOut */
+  --ease-out: cubic-bezier(.23, 1, .32, 1);
+  --ease-bounce: cubic-bezier(.23, 1, .32, 1);       /* tvOS 不做回弹，只有强缓出 */
+  --modal-ease: cubic-bezier(.32, .72, 0, 1);        /* Motion.Drawer */
+  --panel-ease: cubic-bezier(.32, .72, 0, 1);
+  --dropdown-ease: cubic-bezier(.32, .72, 0, 1);
+  --page-slide-ease: cubic-bezier(.23, 1, .32, 1);
+  --modal-scale: .97;
+  --glass-blur: saturate(180%) blur(30px);
+}
+html[data-skin="aerial"][data-mode="light"] {
+  color-scheme: light;
+  --bg: #F2F2F7;
+  --surface: #FFFFFF;
+  --surface-2: #E8E8ED;
+  --ink: #1D1D1F;
+  --ink-2: rgba(60, 60, 67, .62);
+  --muted: rgba(60, 60, 67, .44);
+  --line: rgba(60, 60, 67, .14);
+  --accent: #007AFF;
+  --accent-ink: #FFFFFF;
+  --glass-sheen: rgba(255, 255, 255, .92);
+  --glass-rim: rgba(255, 255, 255, .7);
+  --shadow-1: 0 1px 1px rgb(0 0 0 / .04), 0 2px 8px rgb(0 0 0 / .05);
+  --shadow-2: 0 2px 6px rgb(0 0 0 / .06), 0 12px 32px rgb(0 0 0 / .1);
+  --shadow-3: 0 20px 60px rgb(0 0 0 / .16);
+  --tt-bg: #1D1D1F;
+  --tt-fg: #FFFFFF;
+  --tabs-bar-bg: #E8E8ED;
+  --tabs-pill-bg: #FFFFFF;
+  --c1: oklch(.55 .128 258); --c2: oklch(.55 .105 155); --c3: oklch(.6 .12 55); --c4: oklch(.53 .13 320);
+  --c5: oklch(.42 .015 265); --c6: oklch(.6 .085 85); --c7: oklch(.5 .1 275); --c8: oklch(.54 .14 20);
+}
+html[data-skin="aerial"][data-mode="dark"] {
+  color-scheme: dark;
+  --bg: #000000;
+  --surface: #1C1C1E;
+  --surface-2: #2C2C2E;
+  --ink: #FFFFFF;                            /* Palette.Label */
+  --ink-2: rgba(235, 235, 245, .62);         /* Palette.SecondaryLabel */
+  --muted: rgba(235, 235, 245, .44);
+  --line: rgba(255, 255, 255, .1);           /* Palette.Hairline */
+  --accent: #0A84FF;                         /* Palette.Blue */
+  --accent-ink: #FFFFFF;
+  --glass-sheen: rgba(255, 255, 255, .12);
+  --glass-rim: rgba(255, 255, 255, .06);
+  --shadow-1: 0 1px 2px rgb(0 0 0 / .5), 0 4px 16px rgb(0 0 0 / .4);
+  --shadow-2: 0 2px 8px rgb(0 0 0 / .5), 0 16px 44px rgb(0 0 0 / .55);
+  --shadow-3: 0 24px 80px rgb(0 0 0 / .7);
+  --tt-bg: #F5F5F7;                          /* Palette.Focus */
+  --tt-fg: #1D1D1F;                          /* Palette.OnFocus */
+  --tabs-bar-bg: #2C2C2E;
+  --tabs-pill-bg: #48484A;
+  --c1: oklch(.62 .128 258); --c2: oklch(.62 .105 155); --c3: oklch(.68 .115 55); --c4: oklch(.6 .13 320);
+  --c5: oklch(.5 .015 265); --c6: oklch(.68 .085 85); --c7: oklch(.58 .1 275); --c8: oklch(.62 .14 20);
+}
+
+/* 字距：SF 的大字号是收紧的，纸感的宋体才是敞开的中式字距 */
+html[data-skin="aerial"] .brand-name { letter-spacing: -.01em; }
+html[data-skin="aerial"] .hero h1 { letter-spacing: -.022em; }
+html[data-skin="aerial"] .hero p { letter-spacing: -.004em; }
+html[data-skin="aerial"] .resume-title { letter-spacing: -.012em; }
+html[data-skin="aerial"] .cover-title { letter-spacing: -.006em; }
+html[data-skin="aerial"] .modal-title { letter-spacing: -.012em; font-size: 19px; }
+html[data-skin="aerial"] .stat-num { letter-spacing: -.022em; font-weight: 600; }
+html[data-skin="aerial"] .book-title { letter-spacing: -.004em; font-weight: 500; }
+html[data-skin="aerial"] .set-item-text b { letter-spacing: -.005em; }
+html[data-skin="aerial"] .btn { letter-spacing: -.006em; }
+
+/* 纯净底：苹果的界面不带纸纹 */
+html[data-skin="aerial"] body::before { display: none; }
+
+/* 玻璃：顶栏、弹窗、菜单、阅读器工具条与侧栏
+   —— 一层 30px 模糊提饱和，压一条顶部 sheen 和描边，模拟 LiquidGlass 的高光边 */
+html[data-skin="aerial"] .topbar {
+  background: color-mix(in srgb, var(--bg) 70%, transparent);
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  border-bottom: 0;
+  box-shadow: inset 0 -1px 0 var(--line);
+}
+html[data-skin="aerial"] .modal,
+html[data-skin="aerial"] .menu {
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  box-shadow: inset 0 1px 0 var(--glass-sheen), inset 0 0 0 .5px var(--glass-rim), var(--shadow-3);
+}
+html[data-skin="aerial"] .modal { border-radius: 28px; }
+html[data-skin="aerial"] .menu { border-radius: 16px; box-shadow: inset 0 1px 0 var(--glass-sheen), inset 0 0 0 .5px var(--glass-rim), var(--shadow-2); }
+html[data-skin="aerial"] .layer-backdrop { background: rgb(0 0 0 / .32); -webkit-backdrop-filter: blur(14px) saturate(160%); backdrop-filter: blur(14px) saturate(160%); }
+html[data-skin="aerial"][data-mode="dark"] .layer-backdrop { background: rgb(0 0 0 / .58); }
+
+/* 阅读器的壳：工具栏与侧栏同样玻璃化，纸色会从下面透上来（正好是 Apple Books 的观感） */
+html[data-skin="aerial"] .reader { --rd-bar-bg: color-mix(in srgb, var(--rd-bg) 64%, transparent); }
+html[data-skin="aerial"] .rd-bar { -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
+html[data-skin="aerial"] .rd-panel {
+  background: color-mix(in srgb, var(--rd-panel-bg) 84%, transparent);
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .06), var(--shadow-3);
+}
+html[data-skin="aerial"] .rd-panel--left { border-right-color: var(--rd-line); }
+html[data-skin="aerial"] .rd-panel--right { border-left-color: var(--rd-line); }
+
+/* 卡面：焦点浮起（tvOS 的聚焦是整块抬起，不是描边） */
+html[data-skin="aerial"] .book-cover { transition: transform var(--duration-medium) var(--ease-smooth-out); }
+html[data-skin="aerial"] .book:hover .book-cover { transform: scale(1.035); z-index: 2; }
+html[data-skin="aerial"] .book:hover .cover { box-shadow: inset 1px 0 0 rgb(255 255 255 / .22), -12px 18px 32px -14px rgb(0 0 0 / .6), 0 1px 2px rgb(0 0 0 / .3); }
+html[data-skin="aerial"] .resume:hover { transform: translateY(-3px); }
+html[data-skin="aerial"] .row:hover { background: var(--surface-2); box-shadow: none; }
+
+/* 控件：印章做成 App 图标的渐变方块，危险色用系统红 */
+html[data-skin="aerial"] .seal {
+  border-radius: 9px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 84%, white), var(--accent));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .34), 0 2px 6px color-mix(in srgb, var(--accent) 28%, transparent);
+}
+html[data-skin="aerial"] .btn--accent { box-shadow: 0 6px 17px -6px color-mix(in srgb, var(--accent) 55%, transparent); }
+html[data-skin="aerial"] .btn--danger,
+html[data-skin="aerial"] .menu-item--danger { color: #FF3B30; }
+html[data-skin="aerial"] .menu-item--danger .ic { color: #FF3B30; }
+html[data-skin="aerial"] .src-chip { background: var(--surface); border-color: var(--line); }
+html[data-skin="aerial"] .kbd { background: var(--surface-2); box-shadow: 0 1px 0 var(--line); }
+html[data-skin="aerial"] .fs { border-radius: var(--r-lg); }
+
+@media (max-width: 700px) {
+  html[data-skin="aerial"] .modal { border-radius: 22px; }
+}
+
+/* ---------- 10. 界面风格：黑白线条（mono） ----------
+   只有黑白两级 + 一条 1px 线。没有阴影、没有模糊、没有渐变、没有彩色：
+   层次全部靠边框和字重区分，书封从彩色渐变改成白底黑框加一条黑书脊。
+   与「苹果」相反，这套是放开字距的排印感，不是收紧的系统感。 */
+html[data-skin="mono"] {
+  --font-sans: "Helvetica Neue", Helvetica, Arial, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --font-serif: var(--font-sans);
+  --r-sm: 2px;
+  --r-md: 4px;
+  --r-lg: 6px;
+  --r-pill: 3px;
+  --shadow-1: none;
+  --shadow-2: none;
+  --shadow-3: none;
+  --ease-smooth-out: cubic-bezier(.2, 0, 0, 1);
+  --ease-out: cubic-bezier(.2, 0, 0, 1);
+  --ease-bounce: cubic-bezier(.2, 0, 0, 1);
+  --modal-scale: .98;
+}
+html[data-skin="mono"][data-mode="light"] {
+  color-scheme: light;
+  --bg: #FFFFFF;
+  --surface: #FFFFFF;
+  --surface-2: #F4F4F4;
+  --ink: #0A0A0A;
+  --ink-2: #3C3C3C;
+  --muted: #8A8A8A;
+  --line: #E2E2E2;
+  --accent: #0A0A0A;
+  --accent-ink: #FFFFFF;
+  --tt-bg: #0A0A0A;
+  --tt-fg: #FFFFFF;
+  --tabs-bar-bg: transparent;
+  --tabs-pill-bg: #0A0A0A;
+}
+html[data-skin="mono"][data-mode="dark"] {
+  color-scheme: dark;
+  --bg: #000000;
+  --surface: #000000;
+  --surface-2: #141414;
+  --ink: #FFFFFF;
+  --ink-2: #C4C4C4;
+  --muted: #7A7A7A;
+  --line: #262626;
+  --accent: #FFFFFF;
+  --accent-ink: #000000;
+  --tt-bg: #FFFFFF;
+  --tt-fg: #000000;
+  --tabs-bar-bg: transparent;
+  --tabs-pill-bg: #FFFFFF;
+}
+
+/* 排印：放开字距，标题不加重 */
+html[data-skin="mono"] body::before { display: none; }
+html[data-skin="mono"] .brand-name { letter-spacing: .16em; font-weight: 500; }
+html[data-skin="mono"] .hero h1 { letter-spacing: .06em; font-weight: 500; }
+html[data-skin="mono"] .book-title { letter-spacing: .01em; font-weight: 400; }
+html[data-skin="mono"] .resume-title { letter-spacing: .02em; font-weight: 500; }
+html[data-skin="mono"] .modal-title { letter-spacing: .08em; font-weight: 500; font-size: 18px; }
+html[data-skin="mono"] .stat-num { letter-spacing: -.01em; font-weight: 400; }
+html[data-skin="mono"] .stat-k { letter-spacing: .16em; }
+
+/* 顶栏与弹窗：纯色 + 一条线，不用玻璃 */
+html[data-skin="mono"] .topbar {
+  background: var(--bg);
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+  border-bottom: 1px solid var(--ink);
+}
+html[data-skin="mono"] .modal,
+html[data-skin="mono"] .menu {
+  background: var(--surface);
+  border: 1px solid var(--ink);
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+  box-shadow: none;
+}
+html[data-skin="mono"] .modal { border-radius: var(--r-lg); }
+html[data-skin="mono"] .menu { border-radius: var(--r-md); }
+html[data-skin="mono"] .layer-backdrop { background: rgb(0 0 0 / .45); -webkit-backdrop-filter: none; backdrop-filter: none; }
+html[data-skin="mono"] .modal-foot { border-top: 1px solid var(--line); }
+
+/* 书封：白底、黑框、左侧一道黑书脊，去掉渐变与投影 */
+html[data-skin="mono"] .cover {
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--ink);
+  border-radius: inherit;   /* 父级 t-tilt-card 是圆角裁切，直角黑框会在四个角漏出白缺口 */
+  box-shadow: none !important;
+}
+html[data-skin="mono"] .cover::before {
+  display: block; left: 0; top: 0; bottom: 0; width: 5px;
+  background: var(--ink);
+  opacity: 1;
+}
+html[data-skin="mono"] .cover::after { inset: 9px 9px 9px 15px; border: 1px solid color-mix(in srgb, var(--ink) 16%, transparent); border-radius: 0; }
+html[data-skin="mono"] .cover-ghost { color: var(--ink); opacity: .09; font-weight: 400; }
+html[data-skin="mono"] .cover-title { text-shadow: none; letter-spacing: .04em; font-weight: 500; }
+html[data-skin="mono"] .cover-author { opacity: .5; letter-spacing: .08em; }
+html[data-skin="mono"] .cover-tag {
+  background: transparent; border: 1px solid color-mix(in srgb, var(--ink) 28%, transparent); color: var(--ink-2);
+  -webkit-backdrop-filter: none; backdrop-filter: none; border-radius: 2px;
+}
+html[data-skin="mono"] .cover-tag--done { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+html[data-skin="mono"] .cover-tag--warn { background: transparent; color: var(--muted); border-color: color-mix(in srgb, var(--ink) 20%, transparent); }
+html[data-skin="mono"] .book-fav,
+html[data-skin="mono"] .book-more {
+  background: var(--bg); border: 1px solid var(--ink); color: var(--ink);
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+html[data-skin="mono"] .book-fav:hover,
+html[data-skin="mono"] .book-more:hover { background: var(--ink); color: var(--bg); }
+html[data-skin="mono"] .book:hover .cover { outline: 1px solid var(--ink); outline-offset: 3px; }
+html[data-skin="mono"] .book:hover .book-cover { --lift: 0px; }
+html[data-skin="mono"] .t-tilt-glare { display: none; }
+
+/* 首屏那三本装饰书同样去掉彩色渐变 */
+html[data-skin="mono"] .hero-books .hero-book {
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--ink);
+  box-shadow: none;
+  border-radius: 2px 8px 8px 2px;
+}
+html[data-skin="mono"] .hero-book::after { border-color: var(--line); }
+
+/* 控件：线条化 */
+html[data-skin="mono"] .seal {
+  background: var(--ink); color: var(--bg); border-radius: var(--r-sm);
+  box-shadow: none !important;
+}
+html[data-skin="mono"] .btn--accent { box-shadow: none; }
+html[data-skin="mono"] .btn:hover { border-color: var(--ink); }
+html[data-skin="mono"] .btn--ghost { border-color: transparent; }
+html[data-skin="mono"] .btn--ghost:hover { background: var(--surface-2); border-color: transparent; }
+html[data-skin="mono"] .btn--danger { color: var(--ink); border-color: var(--ink); }
+html[data-skin="mono"] .resume { box-shadow: none; }
+html[data-skin="mono"] .resume:hover { transform: none; border-color: var(--ink); box-shadow: none; }
+html[data-skin="mono"] .row:hover { background: transparent; box-shadow: none; outline: 1px solid var(--line); }
+html[data-skin="mono"] .fs { box-shadow: none; border-color: var(--ink); }
+html[data-skin="mono"] .field:focus { box-shadow: none; border-color: var(--ink); }
+
+/* 筛选胶囊：轨道透明加一条线，选中块是实心黑 */
+html[data-skin="mono"] .t-tabs { border: 1px solid var(--line); border-radius: var(--r-pill); }
+html[data-skin="mono"] .t-tabs-pill { background: var(--ink); border-radius: var(--r-pill); }
+html[data-skin="mono"] .t-tab[aria-selected="true"] { color: var(--bg); }
+html[data-skin="mono"] .t-tab .cnt { opacity: .55; }
+
+/* 阅读器：工具条与侧栏改纯色，去掉毛玻璃；强调色也回到墨色——「纯黑白」不该冒出朱砂滑块 */
+html[data-skin="mono"] .reader { --rd-bar-bg: var(--rd-bg); --rd-accent: var(--rd-fg); }
+html[data-skin="mono"] .rd-bar,
+html[data-skin="mono"] .rd-panel { -webkit-backdrop-filter: none; backdrop-filter: none; }
+html[data-skin="mono"] .rd-panel { box-shadow: none; }
+html[data-skin="mono"] .rd-bar--top { border-bottom: 1px solid var(--rd-line); }
+
+/* 分段控件：黑白两态 */
+html[data-skin="mono"] .segbar { border: 1px solid var(--line); background: transparent; border-radius: var(--r-md); }
+html[data-skin="mono"] .segbar button { border-radius: 2px; }
+html[data-skin="mono"] .segbar button[aria-pressed="true"],
+html[data-skin="mono"][data-mode="dark"] .segbar button[aria-pressed="true"] {
+  background: var(--ink); color: var(--bg); box-shadow: none;
+}
 </style>
 </head>
 <body>
@@ -1511,7 +1832,7 @@ html { -webkit-text-size-adjust: 100%; }
     <span class="sf-lead">纸湖是开源项目（AGPL-3.0），源码与版本更新在</span>
     <span class="sf-lead-sm">AGPL-3.0 · 源码在</span>
     <a href="https://github.com/bizihucom/zihu" target="_blank" rel="noopener noreferrer">github.com/bizihucom/zihu</a>
-    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v1.1.8</a>
+    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v1.1.9</a>
   </footer>
 </div>
 
@@ -1799,7 +2120,7 @@ const IDENTITY_DEFAULTS = { seal: '纸', name: '纸湖', sub: '本地小说阅�
 /* ---------- 版本：跟随 GitHub 仓库的最新 tag ---------- */
 const REPO = 'bizihucom/zihu';
 const REPO_URL = 'https://github.com/' + REPO;
-const APP_VER = '1.1.8';   // 离线兜底；发新 tag 时同步这里的数字
+const APP_VER = '1.1.9';   // 离线兜底；发新 tag 时同步这里的数字
 let GH_TAG = '';
 const verText = () => GH_TAG || ('v' + APP_VER);
 const verHref = () => (GH_TAG ? `${REPO_URL}/releases/tag/${GH_TAG}` : `${REPO_URL}/releases`);
@@ -1833,7 +2154,7 @@ const LEGACY_IDENTITY = { seal: '纸', name: '纸间', sub: '本地小说阅读�
 const DEFAULTS = {
   version: 1, app: '纸湖', identity: { ...IDENTITY_DEFAULTS },
   settings: { theme: 'paper', font: 'serif', size: 18, lh: 1.9, ls: 0, pp: 0.9, margin: 2, mode: 'page', anim: 'slide', ttsRate: 1, autoSec: 8, wheel: true, tapZone: true },
-  shelf: { view: 'grid', sort: 'recent', filter: 'all', theme: 'auto' },
+  shelf: { view: 'grid', sort: 'recent', filter: 'all', theme: 'auto', skin: 'paper' },
   lastBook: null,
   books: {},
 };
@@ -2573,6 +2894,8 @@ function showSettings() {
     <p class="src-hint">勾选的来源才会出现在书架上；取消勾选只是暂时不看，不会动硬盘里的文件。</p>
     <h4>外观与排序</h4>
     <div class="set-list">
+      <div class="set-item set-item--seg">${ic('monitor')}<div class="set-item-text"><b>界面风格</b><span>阅读器里的纸色不受影响</span></div>
+        <div class="segbar" id="set-skin" role="group" aria-label="界面风格">${SKINS.map((s) => `<button data-v="${s.v}" aria-pressed="${s.v === (sh.skin || 'paper')}">${s.n}</button>`).join('')}</div></div>
       <div class="set-item">${ic('sun')}<div class="set-item-text"><b>书架外观</b><span>阅读器内的背景在阅读时单独设置</span></div>
         <select class="field" id="set-theme" style="width:130px;height:34px"><option value="auto">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select></div>
       <div class="set-item">${ic('sort')}<div class="set-item-text"><b>默认排序</b></div>
@@ -2593,6 +2916,11 @@ function showSettings() {
   });
   $('#set-theme').value = sh.theme; $('#set-sort').value = sh.sort;
   bindIdentity($('#modal'));
+  $$('#set-skin button').forEach((b) => (b.onclick = () => {
+    sh.skin = b.dataset.v;
+    $$('#set-skin button').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.v === sh.skin)));
+    applyShelfTheme(); Store.schedule();
+  }));
   $('#set-theme').onchange = (e) => { sh.theme = e.target.value; Store.schedule(); applyShelfTheme(); };
   $('#set-sort').onchange = (e) => { sh.sort = e.target.value; Store.schedule(); renderShelf(); };
   const act = (name, fn) => $$(`[data-act="${name}"]`, $('#modal')).forEach((x) => (x.onclick = fn));
@@ -2644,9 +2972,15 @@ async function importConfig(file) {
     Toast.show('配置已导入');
   } catch (e) { Toast.show('导入失败：' + e.message, { icon: 'info' }); }
 }
+/* 界面风格（皮肤）：paper = 原有的宣纸墨印；aerial = 仿 tvOS 的玻璃与系统色。
+   皮肤只换界面这层壳，阅读器正文配色仍由 settings.theme 单独控制。 */
+const SKINS = [{ v: 'paper', n: '纸感' }, { v: 'aerial', n: '苹果' }, { v: 'mono', n: '黑白' }];
 function applyShelfTheme() {
   const t = S.cfg.shelf.theme; const mode = t === 'auto' ? (systemDark.matches ? 'dark' : 'light') : t;
-  document.documentElement.dataset.mode = mode;
+  const root = document.documentElement;
+  root.dataset.mode = mode;
+  const skin = S.cfg.shelf.skin;
+  root.dataset.skin = SKINS.some((s) => s.v === skin) ? skin : 'paper';
   $('#theme-swap').dataset.state = mode === 'dark' ? 'b' : 'a';
 }
 function cycleShelfTheme() {
@@ -3470,7 +3804,7 @@ window.addEventListener('unhandledrejection', (e) => { if (!booted) bootFail(e.r
   // 手机上很多 txt 被系统标成 application/octet-stream，accept 过滤会让文件在选择器里直接消失；改为不过滤，选完再校验扩展名
   if (MOBILE) $('#file-pick-files').removeAttribute('accept');
   syncPrimary();
-  await loadConfig(); applySettings();
+  await loadConfig(); applySettings(); applyShelfTheme();   // 配置落地后重算一次：开头那次用的是内存默认值
   applyVersion(); syncVersion();
   booted = true; window.__zjReady = true;   // 到这里界面已经可交互：关掉看门狗，之后的错误只提示、不再整页兜底
   const bootFallback = $('#boot-fallback'); if (bootFallback) bootFallback.hidden = true;
@@ -3479,7 +3813,7 @@ window.addEventListener('unhandledrejection', (e) => { if (!booted) bootFail(e.r
   if (S.srcs.length) await scan(); else renderShelf();
   filterTabs.set(S.cfg.shelf.filter, false, false);
   // 调试/自动化入口：window.Zhijian
-  window.Zhijian = { S, Lib, Reader, scan, useFilesSource, openDirectory, addDirSource, addFilesSource, saveSrcs, syncPrimary, reset: resetApp };
+  window.Zhijian = { S, Lib, Reader, scan, useFilesSource, openDirectory, addDirSource, addFilesSource, saveSrcs, syncPrimary, applyShelfTheme, reset: resetApp };
  } catch (e) {
   if (booted) { console.warn('[纸湖]', e); Toast.show('启动未完成：' + (e.message || e.name || '未知错误'), { icon: 'info' }); }
   else bootFail(e);
