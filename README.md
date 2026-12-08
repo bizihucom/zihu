@@ -6,7 +6,10 @@
 <img width="1358" height="1063" alt="image" src="https://github.com/user-attachments/assets/b4d0e6ee-739a-4f3e-b078-342588a6425a" />
 <img width="1358" height="1063" alt="image" src="https://github.com/user-attachments/assets/3f11c002-c666-48cd-b629-a32d30560b11" />
 <img width="1358" height="1063" alt="image" src="https://github.com/user-attachments/assets/1526edb9-4628-43e0-9af9-f32ccc23245a" />
-<img width="1358" height="1063" alt="image" src="https://github.com/user-attachments/assets/b60d2b55-f6dc-45ad-a316-c3d8fceb674c" />
+<img width="1528" height="821" alt="image" src="https://github.com/user-attachments/assets/668891ff-adea-4c54-8bf9-649fc521137a" />
+<img width="1528" height="815" alt="image" src="https://github.com/user-attachments/assets/ca6be242-d2b9-4a57-adea-06eeaf413082" />
+<img width="1528" height="818" alt="image" src="https://github.com/user-attachments/assets/b77c8189-c645-4934-b69a-5880bc7b7d04" />
+
 
 单文件、零依赖、可离线运行的本地 txt 小说阅读器。整个应用就是一个 `index.html`，双击即可在浏览器里打开。
 
