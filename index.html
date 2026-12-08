@@ -625,6 +625,7 @@ html[data-mode="dark"] .layer-backdrop { background: rgb(0 0 0 / .55); }
 .t-stagger-line--2 { transition-delay: var(--stagger-stagger); }
 .t-stagger-line--3 { transition-delay: calc(var(--stagger-stagger) * 2); }
 .t-stagger-line--4 { transition-delay: calc(var(--stagger-stagger) * 3); }
+.t-stagger-line--5 { transition-delay: calc(var(--stagger-stagger) * 4); }
 .t-stagger.is-shown .t-stagger-line { opacity: 1; transform: translateY(0); filter: blur(0); }
 .t-stagger.is-hiding .t-stagger-line {
   opacity: 0; transform: translateY(0); filter: blur(0);
@@ -936,6 +937,9 @@ html[data-mode="dark"] .layer-backdrop { background: rgb(0 0 0 / .55); }
    所以这里多带一层 .hero 提高优先级；margin-inline:auto 让它居中，而不是贴在左边缘 */
 .hero .hero-note { font-size: 12px; line-height: 1.85; letter-spacing: .01em; color: var(--muted); max-width: 430px; margin: 20px auto 0; }
 .hero-note .note-b { display: block; margin-top: 4px; }
+.hero-demo { display: block; width: fit-content; margin: 18px auto 0; padding: 2px 0 3px; font: inherit; font-size: 13px; letter-spacing: .01em; color: var(--ink-2); background: none; border: 0; border-bottom: 1px solid color-mix(in oklch, var(--ink-2) 32%, transparent); cursor: pointer; transition: color var(--duration-quick) var(--ease-out), border-color var(--duration-quick) var(--ease-out); }
+.hero-demo:hover { color: var(--ink); border-bottom-color: var(--ink); }
+.hero-demo:disabled { opacity: .55; cursor: default; }
 .hero-steps { display: flex; gap: 28px; margin-top: 34px; padding-top: 22px; border-top: 1px solid var(--line); }
 .hero-step { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
 .hero-step .ic { width: 16px; height: 16px; color: var(--accent); }
@@ -1903,7 +1907,7 @@ s.parentNode.insertBefore(hm, s);
     <span class="sf-lead">纸湖是开源项目（AGPL-3.0），源码与版本更新在</span>
     <span class="sf-lead-sm">AGPL-3.0 · 源码在</span>
     <a href="https://github.com/bizihucom/zihu" target="_blank" rel="noopener noreferrer">github.com/bizihucom/zihu</a>
-    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v1.5.0</a>
+    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v1.6.0</a>
   </footer>
 </div>
 
@@ -2016,6 +2020,7 @@ const TOUCH = matchMedia('(pointer: coarse)').matches;
 const MOBILE = TOUCH && /Android|iPhone|iPad|iPod|Mobile|HarmonyOS/i.test(navigator.userAgent);
 const CAN_DIR = !MOBILE && !!window.showDirectoryPicker;   // 手机端即便有 API（Chrome 132+ Android）也不走目录：句柄跨会话不保活，SAF 遍历还会静默失败
 const NEEDS_FILES = MOBILE || !CAN_DIR;                    // 只能多选文件的环境（手机 / iOS / Firefox / 无 API 浏览器）
+const CAN_DEMO = location.protocol === 'http:' || location.protocol === 'https:';   // 示例书从同源的 book/ 取，file:// 打开时取不到
 const ms = (name, fb) => { const v = parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name)); return Number.isFinite(v) ? v : fb; };
 const fmt = {
   num(n) { return Number(n || 0).toLocaleString('zh-CN'); },
@@ -2191,7 +2196,7 @@ const IDENTITY_DEFAULTS = { seal: '纸', name: '纸湖', sub: '本地小说阅�
 /* ---------- 版本：跟随 GitHub 仓库的最新 tag ---------- */
 const REPO = 'bizihucom/zihu';
 const REPO_URL = 'https://github.com/' + REPO;
-const APP_VER = '1.5.0';   // 离线兜底；发新 tag 时同步这里的数字
+const APP_VER = '1.6.0';   // 离线兜底；发新 tag 时同步这里的数字
 let GH_TAG = '';
 const verText = () => GH_TAG || ('v' + APP_VER);
 const verHref = () => (GH_TAG ? `${REPO_URL}/releases/tag/${GH_TAG}` : `${REPO_URL}/releases`);
@@ -2639,6 +2644,7 @@ function heroHTML() {
       <p class="hero-note t-stagger-line t-stagger-line--4">${NEEDS_FILES
         ? `支持一次多选，也可以直接选整个文件夹。<span class="note-b">文件只在本机读取，不会上传。</span>`
         : `推荐使用 Chrome / Edge，可直接读写文件夹里的<span style="white-space:nowrap">「${CONFIG_NAME}」</span>。<span class="note-b">其他浏览器或只读方式也能阅读，进度暂存在浏览器里，可在设置中导出。</span>`}</p>
+      ${CAN_DEMO ? `<button class="hero-demo t-stagger-line t-stagger-line--5" data-act="demo">没有书？先读两本示例 →</button>` : ''}
     </div>
     <div class="hero-steps"><div class="hero-step">${ic('folder')} ${NEEDS_FILES ? '选择 txt' : '选择文件夹'}</div><div class="hero-step">${ic('toc')} 自动扫描分章</div><div class="hero-step">${ic('book')} 点击即读</div></div>
   </div></div>`;
@@ -2836,7 +2842,7 @@ async function saveSrcs() {
   // 能不能在下次打开时读回来，取决于浏览器是复制内容还是只记路径——读不回的会在
   // scan() 里标成 broken，由书架横幅引导重新导入，不会静默消失。
   const files = S.srcs.filter((s) => s.kind === 'files' && s.files && s.files.length)
-    .map((s) => ({ id: s.id, name: s.name, enabled: s.enabled, prefix: s.prefix, files: s.files.map((f) => ({ name: f.name, file: f.file })) }));
+    .map((s) => ({ id: s.id, name: s.name, enabled: s.enabled, prefix: s.prefix, demo: !!s.demo, files: s.files.map((f) => ({ name: f.name, file: f.file })) }));
   S.filesSaved = await idb.set(FILES_KEY, files);   // [] 也要写，避免删掉来源后残留
 }
 async function addDirSource(dir, { writable = false } = {}) {
@@ -2915,6 +2921,52 @@ async function useFilesSource(files) {
     setTimeout(() => Toast.show(S.filesSaved ? '书单已记住；请勿移动或删除 txt 原件，否则要重新导入' : '这个浏览器记不住文件列表，下次打开需要重新导入', { icon: 'info' }), 1500);
   }
 }
+/* ---------- 示例书：仓库 book/ 里的公版书，免导入直接读 ---------- */
+/* 静态站不提供目录列表，所以靠 book/index.json 这份清单；清单里的 v 变了才重新下载。
+   下载完包成 File，之后走的就是普通「文件来源」那条路，扫描、分章、进度全部复用。 */
+const DEMO_DIR = 'book/';
+const DEMO_VER_KEY = 'zj.demo.v';
+const demoSource = () => S.srcs.find((s) => s.demo);
+async function loadDemo(btn) {
+  const label = '没有书？先读两本示例 →';
+  const say = (t) => { if (btn) btn.textContent = t; };
+  try {
+    say('正在取示例书…');
+    const mr = await fetch(DEMO_DIR + 'index.json?t=' + Date.now(), { cache: 'no-store' });
+    if (!mr.ok) throw new Error('manifest ' + mr.status);
+    const man = await mr.json();
+    const list = (man.books || []).filter((b) => b && b.file);
+    if (!list.length) throw new Error('empty manifest');
+    const ver = String(man.v || 1);
+    const have = demoSource();
+    let saved = '';
+    try { saved = localStorage.getItem(DEMO_VER_KEY) || ''; } catch (e) { /* ignore */ }
+    if (have && have.files && have.files.length && saved === ver) {
+      have.enabled = true; syncPrimary(); await saveSrcs(); await loadConfig(); applySettings(); applyShelfTheme(); await scan();
+      Toast.show('示例书已经在书架上了', { icon: 'book' });
+      return;
+    }
+    const files = [];
+    for (let i = 0; i < list.length; i++) {
+      say(`正在取示例书 ${i + 1}/${list.length}`);
+      const res = await fetch(DEMO_DIR + list[i].file + '?v=' + encodeURIComponent(ver));
+      if (!res.ok) throw new Error(list[i].file + ' ' + res.status);
+      const buf = await res.arrayBuffer();
+      const name = (list[i].title || list[i].file.replace(/\.txt$/i, '')) + '.txt';
+      files.push({ name, file: new File([buf], name, { type: 'text/plain' }) });
+    }
+    let s = have;
+    if (!s) { s = { id: newSrcId(), kind: 'files', name: '示例书', demo: true, files: [], enabled: true, writable: false, prefix: '示例/' }; S.srcs.push(s); }
+    s.files = files; s.enabled = true;
+    syncPrimary(); await saveSrcs(); await loadConfig(); applySettings(); applyShelfTheme(); await scan();
+    try { localStorage.setItem(DEMO_VER_KEY, ver); } catch (e) { /* ignore */ }
+    Toast.show(`已放入 ${files.length} 本示例书，进度只存本机`, { icon: 'book' });
+  } catch (e) {
+    Toast.show('示例书暂时取不到，可以选文件夹或直接把 txt 拖进来', { icon: 'info' });
+  } finally {
+    say(label);
+  }
+}
 async function handleDrop(dt) {
   const items = [...dt.items]; const files = []; const dup = new Set();
   const add = (name, f) => { if (!/\.txt$/i.test(f.name) || dup.has(name + f.size)) return; dup.add(name + f.size); files.push({ name, file: f }); };
@@ -2970,6 +3022,7 @@ function showDetail(b) {
 function srcRowHTML(s) {
   const desc = s.kind === 'dir'
     ? (s.prefix === '' ? (s.writable ? '进度保存在这里的「' + CONFIG_NAME + '」' : '只读，进度暂存在浏览器') : (s.writable ? '可写文件夹' : '只读文件夹'))
+    : s.demo ? '随附的示例书 · 进度暂存在浏览器'
     : (s.files ? s.files.slice(0, 2).map((f) => f.name.replace(/\.txt$/i, '')).join('、') + (s.files.length > 2 ? ` 等 ${s.files.length} 本` : '') + ' · 进度暂存浏览器' : '需要重新导入文件');
   return `<div class="set-item src-row${s.enabled ? '' : ' is-off'}">
     <input type="checkbox" class="src-ck" data-src-on="${s.id}"${s.enabled ? ' checked' : ''} aria-label="启用 ${esc(s.name)}">
@@ -3174,7 +3227,7 @@ function sortMenu() {
 function bindShelf() {
   const wrap = $('#wrap');
   wrap.addEventListener('click', (e) => {
-    const act = e.target.closest('[data-act]'); if (act) { const a = act.dataset.act; try { if (a === 'pick') pickFolder(); else if (a === 'pick-files') pickFiles(); else if (a === 'pick-ro') pickReadOnly(); else if (a === 'rescan') scan(); else if (a === 'reauth') reauth(); } catch (err) { Toast.show('操作失败：' + (err.message || err.name), { icon: 'info' }); } return; }
+    const act = e.target.closest('[data-act]'); if (act) { const a = act.dataset.act; try { if (a === 'pick') pickFolder(); else if (a === 'pick-files') pickFiles(); else if (a === 'pick-ro') pickReadOnly(); else if (a === 'rescan') scan(); else if (a === 'reauth') reauth(); else if (a === 'demo') loadDemo(act); } catch (err) { Toast.show('操作失败：' + (err.message || err.name), { icon: 'info' }); } return; }
     const fav = e.target.closest('.book-fav'); if (fav) { const b = S.books.get(fav.closest('[data-id]').dataset.id); e.stopPropagation(); toggleFav(b, fav); return; }
     const rfav = e.target.closest('.row-fav'); if (rfav) { const b = S.books.get(rfav.closest('[data-id]').dataset.id); e.stopPropagation(); const c = bookCfg(b.id); c.favorite = !c.favorite; Store.schedule(); renderShelf(); return; }
     const more = e.target.closest('.book-more'); if (more) { e.stopPropagation(); bookMenu(S.books.get(more.closest('[data-id]').dataset.id), more); return; }
@@ -3934,7 +3987,7 @@ window.addEventListener('unhandledrejection', (e) => { if (!booted) bootFail(e.r
     for (const s of savedFiles) {
       const list = (s.files || []).filter((f) => f && f.file);
       if (!list.length) continue;
-      S.srcs.push({ id: s.id || newSrcId(), kind: 'files', name: s.name || ((MOBILE ? '导入的 ' : '拖入的 ') + list.length + ' 个文件'), files: list, enabled: s.enabled !== false, writable: false, prefix: s.prefix || '' });
+      S.srcs.push({ id: s.id || newSrcId(), kind: 'files', name: s.name || ((MOBILE ? '导入的 ' : '拖入的 ') + list.length + ' 个文件'), files: list, enabled: s.enabled !== false, writable: false, prefix: s.prefix || '', demo: !!s.demo });
     }
   }
   // 手机上很多 txt 被系统标成 application/octet-stream，accept 过滤会让文件在选择器里直接消失；改为不过滤，选完再校验扩展名
@@ -3949,7 +4002,7 @@ window.addEventListener('unhandledrejection', (e) => { if (!booted) bootFail(e.r
   if (S.srcs.length) await scan(); else renderShelf();
   filterTabs.set(S.cfg.shelf.filter, false, false);
   // 调试/自动化入口：window.Zhijian
-  window.Zhijian = { S, Lib, Reader, scan, useFilesSource, openDirectory, addDirSource, addFilesSource, saveSrcs, syncPrimary, applyShelfTheme, reset: resetApp };
+  window.Zhijian = { S, Lib, Reader, scan, useFilesSource, openDirectory, addDirSource, addFilesSource, loadDemo, saveSrcs, syncPrimary, applyShelfTheme, reset: resetApp };
  } catch (e) {
   if (booted) { console.warn('[纸湖]', e); Toast.show('启动未完成：' + (e.message || e.name || '未知错误'), { icon: 'info' }); }
   else bootFail(e);
