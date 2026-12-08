@@ -4,3 +4,5 @@ _diag*.html
 _cdp.mjs
 *.bak.html
 _shot_*.png
+_shot*.mjs
+_broken*.html

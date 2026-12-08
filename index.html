@@ -937,6 +937,11 @@ html[data-mode="dark"] .layer-backdrop { background: rgb(0 0 0 / .55); }
 .empty .ic { width: 40px; height: 40px; margin: 0 auto 14px; color: var(--muted); stroke-width: 1.2; }
 .empty h3 { font-family: var(--font-serif); font-size: 20px; color: var(--ink); margin: 0 0 6px; font-weight: 600; letter-spacing: .04em; }
 .empty p { margin: 0 0 18px; font-size: 14px; }
+/* 启动失败兜底：白屏是用户最没法自救的故障，这里至少给出两条路 */
+#boot-fallback { display: flex; flex-direction: column; justify-content: center; min-height: 62vh; }
+.empty.boot-fail code { font-size: .92em; padding: 1px 5px; border-radius: 5px; background: color-mix(in oklch, var(--ink) 9%, transparent); color: var(--ink-2); }
+.boot-acts { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+.boot-hint { margin: 16px 0 0 !important; font-size: 12px; opacity: .7; }
 
 /* 扫描骨架 */
 .skel-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 34px 24px; filter: blur(.3px); }
@@ -947,6 +952,16 @@ html[data-mode="dark"] .layer-backdrop { background: rgb(0 0 0 / .55); }
 .scan-line { display: flex; align-items: center; gap: 10px; font-size: 13px; margin-bottom: 22px; color: var(--muted); }
 .scan-line .ic { color: var(--accent); animation: spin 1.2s var(--ease-linear) infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+/* 索引进度：扫描结束后逐本拆章，首次导入上百本时让人知道还要等多久 */
+.idx-bar { display: flex; align-items: center; gap: 12px; margin: 6px 0 20px; font-size: 13px; color: var(--muted); }
+.idx-bar .ic { width: 14px; height: 14px; color: var(--accent); animation: spin 1.2s var(--ease-linear) infinite; flex: none; }
+.idx-bar .idx-txt { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.idx-bar .idx-txt b { color: var(--ink); font-weight: 500; font-variant-numeric: tabular-nums; }
+.idx-bar .idx-track { flex: 1; min-width: 48px; height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.idx-bar .idx-track i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: inherit; transition: width .35s var(--ease-out); }
+.idx-bar .idx-now { max-width: 34%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .75; }
+@media (max-width: 560px) { .idx-bar .idx-now { display: none; } }
 
 /* 授权横幅 */
 .banner {
@@ -1021,7 +1036,7 @@ html[data-mode="dark"] .layer-backdrop { background: rgb(0 0 0 / .55); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .t-modal, .t-dropdown, .t-tabs-pill, .t-tab, .t-toast, .t-tt, .t-stagger-line, .t-icon-swap .t-icon, .t-toggle-thumb, .t-like-icon, .t-like-particles i, .t-tilt-card, .t-success-check, .t-success-check svg path, .skel-pulse, .t-shimmer::before, .is-shaking, .book, .row, .resume, .app, .hero-book, .scan-line .ic { transition: none !important; animation: none !important; }
+  .t-modal, .t-dropdown, .t-tabs-pill, .t-tab, .t-toast, .t-tt, .t-stagger-line, .t-icon-swap .t-icon, .t-toggle-thumb, .t-like-icon, .t-like-particles i, .t-tilt-card, .t-success-check, .t-success-check svg path, .skel-pulse, .t-shimmer::before, .is-shaking, .book, .row, .resume, .app, .hero-book, .scan-line .ic, .idx-bar .ic, .idx-bar .idx-track i { transition: none !important; animation: none !important; }
   .t-tilt-card { transform: none !important; }
   .t-stagger-line, .book, .row, .resume, .app { opacity: 1 !important; transform: none !important; filter: none !important; }
   .t-success-check { opacity: 1; }
@@ -1479,12 +1494,21 @@ html { -webkit-text-size-adjust: 100%; }
     <div class="t-tabs" id="filter-tabs" role="tablist" aria-label="筛选"><span class="t-tabs-pill" aria-hidden="true"></span></div>
   </div>
   <div class="statrow" id="statrow" hidden><div class="stats" id="stats" aria-live="polite"></div></div>
-  <main class="content" id="content"><div class="wrap" id="wrap"></div></main>
+  <main class="content" id="content"><div class="wrap" id="wrap"></div>
+    <!-- 启动兜底页：静态写在这里，主脚本即使整段解析失败也能显示（见下方看门狗脚本） -->
+    <div id="boot-fallback" hidden><div class="empty boot-fail">
+      <svg class="ic" aria-hidden="true"><use href="#i-info"/></svg>
+      <h3>没能打开书架</h3>
+      <p>启动时出了点问题：<code id="boot-err">未知错误</code><br>书和阅读进度都还在本机，重新载入通常就能恢复。</p>
+      <div class="boot-acts"><button class="btn btn--accent" onclick="location.reload()">重新载入</button><button class="btn btn--ghost" onclick="__zjReset()">清空本地数据</button></div>
+      <p class="boot-hint">「清空本地数据」会删掉书架来源、阅读进度和排版设置（txt 文件本身不会被删），只在上一条也无效时再用。</p>
+    </div></div>
+  </main>
   <footer class="site-foot">
     <span class="sf-lead">纸湖是开源项目（AGPL-3.0），源码与版本更新在</span>
     <span class="sf-lead-sm">AGPL-3.0 · 源码在</span>
     <a href="https://github.com/bizihucom/zihu" target="_blank" rel="noopener noreferrer">github.com/bizihucom/zihu</a>
-    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v1.1.7</a>
+    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v1.1.8</a>
   </footer>
 </div>
 
@@ -1561,6 +1585,25 @@ html { -webkit-text-size-adjust: 100%; }
 <input type="file" id="file-pick" class="file-input" webkitdirectory multiple>
 <input type="file" id="file-pick-files" class="file-input" multiple accept=".txt,.text,.md,text/plain">
 <input type="file" id="file-import" class="file-input" accept=".json">
+<script>
+/* 启动看门狗：独立于主脚本，只用最基础的 API。
+   主脚本若因浏览器太旧（不支持 ||= / ?. 等新语法）整段解析失败，这里仍能给出可操作的提示，
+   而不是留一个白屏——那才是用户最没法自救的故障。 */
+window.__zjReady = false;
+window.__zjReset = function () {
+  if (!confirm('清空本机的书架来源、阅读进度和排版设置？txt 文件本身不会被删除。')) return;
+  try { localStorage.clear(); } catch (e) { /* ignore */ }
+  try { indexedDB.deleteDatabase('zhijian-reader'); } catch (e) { /* ignore */ }
+  location.reload();
+};
+window.__zjBootFail = function (msg) {
+  var w = document.getElementById('wrap'); if (w) { w.innerHTML = ''; w.hidden = true; }
+  var f = document.getElementById('boot-fallback'); if (!f) return;
+  var c = document.getElementById('boot-err'); if (c) c.textContent = msg || '未知错误';
+  f.hidden = false;
+};
+setTimeout(function () { if (!window.__zjReady) window.__zjBootFail('主程序没能启动，可能是浏览器版本太旧'); }, 10000);
+</script>
 <script>
 (() => {
 'use strict';
@@ -1753,7 +1796,7 @@ const IDENTITY_DEFAULTS = { seal: '纸', name: '纸湖', sub: '本地小说阅�
 /* ---------- 版本：跟随 GitHub 仓库的最新 tag ---------- */
 const REPO = 'bizihucom/zihu';
 const REPO_URL = 'https://github.com/' + REPO;
-const APP_VER = '1.1.7';   // 离线兜底；发新 tag 时同步这里的数字
+const APP_VER = '1.1.8';   // 离线兜底；发新 tag 时同步这里的数字
 let GH_TAG = '';
 const verText = () => GH_TAG || ('v' + APP_VER);
 const verHref = () => (GH_TAG ? `${REPO_URL}/releases/tag/${GH_TAG}` : `${REPO_URL}/releases`);
@@ -2213,6 +2256,7 @@ function renderShelf() {
   const list = filteredBooks();
   const last = S.cfg.lastBook && S.books.get(S.cfg.lastBook);
   let html = '';
+  html += idxBarHTML();
   if (S.pendingDir) html += `<div class="banner">${ic('info')}<span>上次打开的「<b>${esc(S.pendingDir.name)}</b>」需要重新授权才能访问。</span><div class="spacer"></div><button class="btn btn--sm" data-act="reauth">${ic('folder-open')} 继续使用</button></div>`;
   html += brokenBannerHTML();
   if (last && !last.broken && sh.filter === 'all' && !S.query) html += resumeHTML(last);
@@ -2229,6 +2273,20 @@ function renderShelf() {
 }
 
 /* ---------- 扫描 / 索引 ---------- */
+/* 索引进度：只记「还剩几本没拆章」，不参与持久化 */
+const idxStat = { done: 0, total: 0, title: '' };
+function idxBarHTML() {
+  if (!S.indexing || !idxStat.total) return '';
+  const pct = Math.round((idxStat.done / idxStat.total) * 100);
+  return `<div class="idx-bar" id="idx-bar">${ic('refresh')}<div class="idx-txt">正在建立索引 <b>${idxStat.done}</b> / ${idxStat.total}</div><div class="idx-track"><i style="width:${pct}%"></i></div><div class="idx-now">${esc(idxStat.title || '')}</div></div>`;
+}
+function paintIdxBar() {
+  const bar = $('#idx-bar'); if (!bar) return;
+  const n = $('.idx-txt b', bar); if (n) n.textContent = idxStat.done;
+  const fill = $('.idx-track i', bar);
+  if (fill) fill.style.width = (idxStat.total ? Math.round((idxStat.done / idxStat.total) * 100) : 0) + '%';
+  const now = $('.idx-now', bar); if (now) now.textContent = idxStat.title;
+}
 async function scan() {
   S.scanning = true; renderShelf();
   const entries = [];
@@ -2283,12 +2341,24 @@ async function scan() {
 async function indexAll() {
   if (S.indexing) return; S.indexing = true;
   try {
+    // 先把要拆章的挑出来：有了总数，进度条才有意义（也避免循环里再判断一次）
+    const todo = [];
     for (const b of S.books.values()) {
       if (b.broken) continue;   // 读不到的书不要动它的元信息，重新导入后再索引
       const c = S.cfg.books[b.id];
-      if (c.meta && c.meta.length && !c.indexing) continue;
-      if (!S.books.has(b.id)) continue;
+      if (c && c.meta && c.meta.length && !c.indexing) continue;
+      todo.push(b);
+    }
+    idxStat.done = 0; idxStat.total = todo.length; idxStat.title = '';
+    if (todo.length) {
+      // 扫描结束时书架已经画好了，这里补一条进度条；之后的重绘由 renderShelf 一并带上
+      const w = $('#wrap'); if (w && !$('#idx-bar')) w.insertAdjacentHTML('afterbegin', idxBarHTML());
+    }
+    for (const b of todo) {
+      if (!S.books.has(b.id)) { idxStat.done++; paintIdxBar(); continue; }
+      const c = bookCfg(b.id);
       c.indexing = true;
+      idxStat.title = b.title; paintIdxBar();
       const card = $(`.book[data-id="${CSS.escape(b.id)}"] .book-meta, .row[data-id="${CSS.escape(b.id)}"] .row-sub`);
       try {
         const data = await Lib.getContent(b);
@@ -2296,10 +2366,15 @@ async function indexAll() {
       } catch (e) { c.meta = { chapters: 0, length: 0, encoding: '', author: '' }; }
       c.indexing = false; Store.schedule();
       if (card) { const inRow = card.classList.contains('row-sub'); card.innerHTML = inRow ? `${c.meta.author ? esc(c.meta.author) + ' · ' : ''}${fmt.num(c.meta.chapters)} 章 · ${fmt.wan(c.meta.length)}` : bookMetaText(b); }
+      idxStat.done++; paintIdxBar();
       renderStats();
       await new Promise((r) => setTimeout(r, 0));
     }
-  } finally { S.indexing = false; statSeen.clear(); renderStats(); }
+  } finally {
+    S.indexing = false; idxStat.total = 0;
+    const bar = $('#idx-bar'); if (bar) bar.remove();
+    statSeen.clear(); renderStats();
+  }
 }
 /* ---------- 书架来源：可添加多个，勾选决定是否启用 ---------- */
 const SRC_KEY = 'zhijian.srcs.v1';
@@ -2742,6 +2817,7 @@ const Reader = {
 
   async open(book, pos) {
     const R = this; R.book = book; R.isOpen = true;
+    Hist.arm();
     S.cfg.lastBook = book.id;
     R.stopTTS(); R.stopAuto(); R.stopSleep(); $('#r-curtain').classList.remove('is-on');
     R.chromeOff = false; R.closePanels(); R.hideSel();
@@ -2753,8 +2829,10 @@ const Reader = {
     await R.loadChapter(pos && Number.isFinite(pos.c) ? pos.c : 0, pos && pos.o || 0, { instant: true });
     Store.schedule();
   },
-  async close() {
+  async close({ fromHist = false } = {}) {
     const R = this; if (!R.isOpen) return; R.isOpen = false;
+    // 由界面按钮 / Esc 关闭时，把刚才那条历史记录弹掉，返回键才不会多按一次
+    if (!fromHist) Hist.back();
     R.savePos(); R.stopTTS(); R.stopAuto(); R.stopSleep(); R.closePanels(); R.hideSel(); R.clearHit(); clearInterval(R.readTimer);
     R.loadSeq++; Store.schedule();
     const rd = $('#reader'); rd.classList.add('is-leaving');
@@ -3324,8 +3402,37 @@ const Reader = {
   },
 };
 
+/* ---------- 返回键：阅读中按手机的返回键，先回书架，而不是直接关掉页面 ---------- */
+const Hist = {
+  armed: false,
+  arm() { if (this.armed) return; try { history.pushState({ zj: 'reader' }, ''); this.armed = true; } catch (e) { /* 个别内置浏览器不支持，忽略 */ } },
+  disarm() { const a = this.armed; this.armed = false; return a; },
+  back() { if (!this.armed) return false; this.armed = false; history.back(); return true; },
+};
+window.addEventListener('popstate', () => {
+  if (!Hist.disarm()) return;           // 不是我们压进去的那一条（比如界面按钮触发的 back）
+  if (!Reader.isOpen) return;
+  // 面板开着时，先收面板；再按一次才退出阅读
+  if (Reader.panel) { Reader.closePanels(); Hist.arm(); return; }
+  Reader.close({ fromHist: true });
+});
+
 /* ===================== 启动 ===================== */
+let booted = false;
+/* 启动兜底：任何一步抛错都别停在白屏上——这是用户最没法自救的故障。
+   真正的兜底 UI 写在 HTML 里（#boot-fallback），由上面那段看门狗脚本负责显示，
+   这样连「主脚本解析失败」也能覆盖。 */
+function bootFail(err) {
+  console.error('[纸湖] 启动失败', err);
+  const msg = (err && (err.message || err.name)) || String(err || '未知错误');
+  if (typeof window.__zjBootFail === 'function') window.__zjBootFail(msg);
+}
+const resetApp = () => { if (typeof window.__zjReset === 'function') window.__zjReset(); else location.reload(); };
+window.addEventListener('error', (e) => { if (!booted && e.error) bootFail(e.error); });
+window.addEventListener('unhandledrejection', (e) => { if (!booted) bootFail(e.reason); });
+
 (async function init() {
+ try {
   $('#modal-x').addEventListener('click', () => Modal.close()); $('#modal-bg').addEventListener('click', () => Modal.close());
   window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#modal').hidden) Modal.close(); });
   initTooltips(); Reader.bind(); bindShelf();
@@ -3362,11 +3469,18 @@ const Reader = {
   syncPrimary();
   await loadConfig(); applySettings();
   applyVersion(); syncVersion();
+  booted = true; window.__zjReady = true;   // 到这里界面已经可交互：关掉看门狗，之后的错误只提示、不再整页兜底
+  const bootFallback = $('#boot-fallback'); if (bootFallback) bootFallback.hidden = true;
+  const wrapEl = $('#wrap'); if (wrapEl) wrapEl.hidden = false;   // 看门狗若抢先显示过兜底页，这里收回
   $('#search-input').value = ''; S.query = '';
   if (S.srcs.length) await scan(); else renderShelf();
   filterTabs.set(S.cfg.shelf.filter, false, false);
   // 调试/自动化入口：window.Zhijian
-  window.Zhijian = { S, Lib, Reader, scan, useFilesSource, openDirectory, addDirSource, addFilesSource, saveSrcs, syncPrimary };
+  window.Zhijian = { S, Lib, Reader, scan, useFilesSource, openDirectory, addDirSource, addFilesSource, saveSrcs, syncPrimary, reset: resetApp };
+ } catch (e) {
+  if (booted) { console.warn('[纸湖]', e); Toast.show('启动未完成：' + (e.message || e.name || '未知错误'), { icon: 'info' }); }
+  else bootFail(e);
+ }
 })();
 })();
 </script>
