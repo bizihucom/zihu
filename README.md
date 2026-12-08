@@ -1,5 +1,8 @@
 # 纸湖 · 本地小说阅读器
 
+<img width="1358" height="1063" alt="image" src="https://github.com/user-attachments/assets/fd0622a5-ab46-44de-abe9-7dcdcee1e4b5" />
+
+
 单文件、零依赖、可离线运行的本地 txt 小说阅读器。整个应用就是一个 `index.html`，双击即可在浏览器里打开。
 
 ## 特点
