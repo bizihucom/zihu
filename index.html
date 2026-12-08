@@ -1964,7 +1964,7 @@ s.parentNode.insertBefore(hm, s);
     <span class="sf-lead">纸湖是开源项目（AGPL-3.0），源码与版本更新在</span>
     <span class="sf-lead-sm">AGPL-3.0 · 源码在</span>
     <a href="https://github.com/bizihucom/zihu" target="_blank" rel="noopener noreferrer">github.com/bizihucom/zihu</a>
-    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v1.7.0</a>
+    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v1.7.1</a>
   </footer>
 </div>
 
@@ -2257,7 +2257,7 @@ const IDENT_SHOW = { seal: '印章字', text: '名称与副标题', stats: '头�
 /* ---------- 版本：跟随 GitHub 仓库的最新 tag ---------- */
 const REPO = 'bizihucom/zihu';
 const REPO_URL = 'https://github.com/' + REPO;
-const APP_VER = '1.7.0';   // 离线兜底；发新 tag 时同步这里的数字
+const APP_VER = '1.7.1';   // 离线兜底；发新 tag 时同步这里的数字
 let GH_TAG = '';
 const verText = () => GH_TAG || ('v' + APP_VER);
 const verHref = () => (GH_TAG ? `${REPO_URL}/releases/tag/${GH_TAG}` : `${REPO_URL}/releases`);
@@ -4376,14 +4376,15 @@ window.addEventListener('unhandledrejection', (e) => { if (!booted) bootFail(e.r
   if (MOBILE) $('#file-pick-files').removeAttribute('accept');
   syncPrimary();
   await loadConfig(); applySettings(); applyShelfTheme();   // 配置落地后重算一次：开头那次用的是内存默认值
+  // 模式与筛选的选中态跟着配置走，别等扫描跑完——书多的时候那几秒里高亮是错的
+  modeTabs.set(S.cfg.shelf.mode || 'book', false, false);
+  filterTabs.set(S.cfg.shelf.filter, false, false);
   applyVersion(); syncVersion(); fetchVisits();   // 计数不 await：慢一点不该拖住书架
   booted = true; window.__zjReady = true;   // 到这里界面已经可交互：关掉看门狗，之后的错误只提示、不再整页兜底
   const bootFallback = $('#boot-fallback'); if (bootFallback) bootFallback.hidden = true;
   const wrapEl = $('#wrap'); if (wrapEl) wrapEl.hidden = false;   // 看门狗若抢先显示过兜底页，这里收回
   $('#search-input').value = ''; S.query = '';
   if (S.srcs.length) await scan(); else renderShelf();
-  filterTabs.set(S.cfg.shelf.filter, false, false);
-  modeTabs.set(S.cfg.shelf.mode || 'book', false, false);
   // 调试/自动化入口：window.Zhijian
   window.Zhijian = { S, Lib, Reader, scan, useFilesSource, openDirectory, addDirSource, addFilesSource, loadDemo, saveSrcs, syncPrimary, applyShelfTheme, reset: resetApp };
  } catch (e) {
