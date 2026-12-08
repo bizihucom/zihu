@@ -712,6 +712,10 @@ html.no-seal.no-text .brand { display: none; }
 .search { position: relative; flex: 1; max-width: 520px; min-width: 160px; }
 .search .ic { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
 .search input { padding: 0 40px 0 38px; border-radius: var(--r-pill); }
+/* type=search 会自带一个原生叉，跟自绘的清空按钮并排就成两个了，只留一个 */
+.search input::-webkit-search-cancel-button,
+.search input::-webkit-search-decoration { -webkit-appearance: none; appearance: none; display: none; }
+.search input::-ms-clear { display: none; width: 0; height: 0; }
 .search-clear { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; color: var(--muted); opacity: 0; transition: opacity var(--duration-quick) var(--ease-out), background var(--duration-quick); }
 .search.has-value .search-clear { opacity: 1; }
 .search-clear:hover { background: var(--surface-2); color: var(--ink); }
@@ -998,6 +1002,14 @@ html.no-seal.no-text .brand { display: none; }
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
 .bmk-at { margin-left: auto; padding-left: 12px; font-size: 11.5px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bmk-del {
+  flex: none; width: 24px; height: 24px; margin: -5px -4px -5px -2px; border-radius: 7px;
+  display: grid; place-items: center; color: var(--muted);
+  opacity: 0; transition: opacity var(--duration-micro) var(--ease-out), color var(--duration-micro) var(--ease-out), background-color var(--duration-micro) var(--ease-out);
+}
+.bmk-del .ic { width: 13px; height: 13px; }
+.bmk:hover .bmk-del, .bmk:focus-within .bmk-del, .bmk-del:focus-visible { opacity: 1; }
+.bmk-del:hover { color: oklch(0.58 0.19 25); background: color-mix(in oklch, oklch(0.58 0.19 25) 10%, transparent); }
 
 /* 空状态 / 首次使用 */
 .hero { flex: 1; display: grid; place-items: center; text-align: center; padding: 28px 20px 20px; }
@@ -1503,6 +1515,7 @@ html { -webkit-text-size-adjust: 100%; }
   .bmk-rib { width: 22px; height: 32px; font-size: 11px; }
   .bmk-book { gap: 11px; padding: 0 10px 7px; }
   .bmk-book-cover { width: 22px; height: 30px; }
+  .bmk-del { opacity: .5; margin-right: 0; }
   .bmk-t { font-size: 13px; }
   /* 首屏 */
   .hero { min-height: auto; padding: 26px 2px 44px; }
@@ -1869,6 +1882,7 @@ html[data-skin="mono"] .resume:hover { transform: none; border-color: var(--ink)
 html[data-skin="mono"] .row:hover { background: transparent; box-shadow: none; outline: 1px solid var(--line); }
 html[data-skin="mono"] .bmk:hover { background: transparent; box-shadow: none; outline: 1px solid var(--line); }
 html[data-skin="mono"] .bmk-rib { background: var(--bg); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
+html[data-skin="mono"] .bmk-del:hover { color: var(--ink); background: var(--surface-2); }
 html[data-skin="mono"] .bmk-book-cover { background: var(--bg); color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
 html[data-skin="mono"] .fs { box-shadow: none; border-color: var(--ink); }
 html[data-skin="mono"] .field:focus { box-shadow: none; border-color: var(--ink); }
@@ -2036,7 +2050,7 @@ s.parentNode.insertBefore(hm, s);
     <span class="sf-lead">纸湖是开源项目（AGPL-3.0），源码与版本更新在</span>
     <span class="sf-lead-sm">AGPL-3.0 · 源码在</span>
     <a href="https://github.com/bizihucom/zihu" target="_blank" rel="noopener noreferrer">github.com/bizihucom/zihu</a>
-    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v1.7.9</a>
+    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v1.8.0</a>
   </footer>
 </div>
 
@@ -2465,7 +2479,7 @@ const IDENT_SHOW = { seal: '印章字', text: '名称与副标题', stats: '头�
 /* ---------- 版本：跟随 GitHub 仓库的最新 tag ---------- */
 const REPO = 'bizihucom/zihu';
 const REPO_URL = 'https://github.com/' + REPO;
-const APP_VER = '1.7.9';   // 离线兜底；发新 tag 时同步这里的数字
+const APP_VER = '1.8.0';   // 离线兜底；发新 tag 时同步这里的数字
 let GH_TAG = '';
 const verText = () => GH_TAG || ('v' + APP_VER);
 const verHref = () => (GH_TAG ? `${REPO_URL}/releases/tag/${GH_TAG}` : `${REPO_URL}/releases`);
@@ -2879,10 +2893,14 @@ function bookmarkViewHTML() {
   };
   const html = [...groups.values()].map(({ b, items }) => {
     const cIdx = hashIdx(b.title, 8);
-    const rows = items.map((m, i) => `<div class="bmk" data-bmk="${esc(b.id)}" data-c="${m.c}" data-o="${m.o}" role="button" tabindex="0" style="--i:${Math.min(i, 12)}" aria-label="${esc(b.title)} ${chName(m)}">
+    const bms = (S.cfg.books[b.id] || {}).bookmarks || [];
+    const rows = items.map((m, i) => {
+      const ix = bms.indexOf(m);
+      return `<div class="bmk" data-bmk="${esc(b.id)}" data-c="${m.c}" data-o="${m.o}" data-ix="${ix}" role="button" tabindex="0" style="--i:${Math.min(i, 12)}" aria-label="${esc(b.title)} ${chName(m)}">
         <div class="bmk-rib" aria-hidden="true" style="--c:var(--c${cIdx})">${m.c + 1}</div>
-        <div class="bmk-main"><div class="bmk-h"><span class="bmk-ch">${chName(m)}</span><span class="bmk-at">${fmt.rel(m.at)}</span></div><div class="bmk-t">${esc(m.excerpt || m.title || '（这处没有摘到文字）')}</div></div>
-      </div>`).join('');
+        <div class="bmk-main"><div class="bmk-h"><span class="bmk-ch">${chName(m)}</span><span class="bmk-at">${fmt.rel(m.at)}</span><button class="bmk-del" aria-label="删除这条书签">${ic('x')}</button></div><div class="bmk-t">${esc(m.excerpt || m.title || '（这处没有摘到文字）')}</div></div>
+      </div>`;
+    }).join('');
     return `<div class="bmk-group"><div class="bmk-book"><div class="bmk-book-cover" aria-hidden="true" style="--c:var(--c${cIdx})">${esc(b.title[0] || '书')}</div><div class="bmk-book-title" title="${esc(b.title)}">${esc(b.title)}</div><div class="bmk-book-n">${items.length} 个书签</div></div>${rows}</div>`;
   }).join('');
   return `<div class="bmk-list">${html}</div>`;
@@ -2921,10 +2939,9 @@ function statsData(list) {
     const wan = words >= 1e4;
     out.push({ key: 'words', v: words, unit: wan ? '万字' : '字', filter: null, render: (v) => (wan ? (v / 1e4).toFixed(1) : fmt.num(Math.round(v))) });
   }
-  if (time >= 60) {
-    const useH = time >= 3600;
-    out.push({ key: 'time', v: useH ? time / 3600 : Math.round(time / 60), unit: useH ? '小时阅读' : '分钟阅读', filter: null, render: (v) => (useH ? v.toFixed(1) : fmt.num(Math.round(v))) });
-  }
+  // 阅读时长常驻：没读过也显示 0 分钟，跟其他格子一样稳定占位
+  const useH = time >= 3600;
+  out.push({ key: 'time', v: useH ? time / 3600 : Math.round(time / 60), unit: useH ? '小时阅读' : '分钟阅读', filter: null, render: (v) => (useH ? v.toFixed(1) : fmt.num(Math.round(v))) });
   out.push({ key: 'reading', v: reading, unit: '本在读', filter: 'reading', title: '只看在读', render: num });
   out.push({ key: 'unread', v: unread, unit: '本未读', filter: 'unread', title: '只看未读', render: num });
   out.push({ key: 'done', v: done, unit: '本读完', filter: 'done', title: '只看读完', render: num });
@@ -3893,6 +3910,16 @@ function bindShelf() {
     }
     const cback = e.target.closest('[data-col-back]'); if (cback) { S.colId = null; renderShelf(); return; }
     const colEl = e.target.closest('[data-col]'); if (colEl) { S.colId = colEl.dataset.col; renderShelf(); return; }
+    const bdel = e.target.closest('.bmk-del');
+    if (bdel) {
+      e.preventDefault(); e.stopPropagation();
+      const row = bdel.closest('.bmk'), b = row && S.books.get(row.dataset.bmk);
+      if (b) {
+        const c = bookCfg(b.id), ix = +row.dataset.ix;
+        if (c.bookmarks && c.bookmarks[ix]) { c.bookmarks.splice(ix, 1); Store.schedule(); renderShelf(); Toast.show('已删除书签', { icon: 'bookmark' }); }
+      }
+      return;
+    }
     const bmk = e.target.closest('.bmk');
     if (bmk) {
       const b = S.books.get(bmk.dataset.bmk);
