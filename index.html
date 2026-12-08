@@ -961,6 +961,44 @@ html.no-seal.no-text .brand { display: none; }
 .row-fav[data-liked="true"] .ic path { fill: currentColor; }
 .row-head { display: grid; grid-template-columns: 44px minmax(0, 1.3fr) minmax(120px, 1fr) 92px 92px 36px; gap: 16px; padding: 6px 14px 10px; font-size: 12px; color: var(--muted); letter-spacing: .04em; }
 
+/* 书签模式：按书归堆，一条书签是一枚从书脊上垂下来的丝带 */
+.bmk-list { display: flex; flex-direction: column; gap: 28px; }
+.bmk-group { display: flex; flex-direction: column; gap: 1px; }
+.bmk-book { display: flex; align-items: center; gap: 14px; padding: 0 16px 8px; color: var(--muted); }
+.bmk-book-cover {
+  flex: none; width: 24px; height: 32px; border-radius: 1px 3px 3px 1px; display: grid; place-items: center;
+  background: linear-gradient(160deg, color-mix(in oklch, var(--c) 80%, white), var(--c) 60%, color-mix(in oklch, var(--c) 80%, black));
+  color: #f4efe4; font-family: var(--font-serif); font-size: 11px; font-weight: 600;
+  box-shadow: -2px 3px 6px -3px rgb(0 0 0 / .4);
+}
+.bmk-book-title { min-width: 0; font-size: 13px; font-weight: 500; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bmk-book-n { flex: none; margin-left: auto; font-size: 11px; letter-spacing: .04em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bmk {
+  display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 14px; align-items: start;
+  padding: 10px 16px; border-radius: 12px; cursor: pointer;
+  transition: background var(--duration-quick) var(--ease-out), box-shadow var(--duration-quick) var(--ease-out);
+  animation: book-in var(--duration-slow) var(--ease-smooth-out) both; animation-delay: calc(var(--i, 0) * var(--duration-stagger));
+}
+.bmk:hover { background: var(--surface); box-shadow: var(--shadow-1); }
+.bmk-rib {
+  width: 24px; height: 36px; display: grid; place-items: center;
+  font-family: var(--font-serif); font-size: 12px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums;
+  color: color-mix(in oklch, var(--c) 16%, var(--ink));
+  background: color-mix(in oklch, var(--c) 38%, var(--surface));
+  border-radius: 2px 2px 0 0;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 76%, 0 100%);
+  transition: translate var(--duration-quick) var(--ease-out);
+}
+.bmk:hover .bmk-rib { translate: 0 -2px; }
+.bmk-main { min-width: 0; padding-top: 1px; }
+.bmk-h { display: flex; align-items: center; gap: 5px; margin-bottom: 3px; font-size: 11.5px; color: var(--muted); letter-spacing: .02em; }
+.bmk-ch { min-width: 0; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bmk-t {
+  font-family: var(--font-serif); font-size: 13.5px; line-height: 1.62; color: var(--ink);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.bmk-at { margin-left: auto; padding-left: 12px; font-size: 11.5px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+
 /* 空状态 / 首次使用 */
 .hero { flex: 1; display: grid; place-items: center; text-align: center; padding: 28px 20px 20px; }
 .hero-inner { max-width: 600px; display: flex; flex-direction: column; align-items: center; }
@@ -1459,6 +1497,13 @@ html { -webkit-text-size-adjust: 100%; }
   .row, .row-head { grid-template-columns: 40px minmax(0, 1fr) 52px 30px; gap: 10px; padding-left: 10px; padding-right: 10px; }
   .row-prog { justify-content: flex-end; gap: 0; white-space: nowrap; }
   .row-prog .bar { display: none; }
+  /* 书签：收窄丝带与留白，时间只留相对值 */
+  .bmk-list { gap: 22px; }
+  .bmk { grid-template-columns: 22px minmax(0, 1fr); gap: 11px; padding: 9px 10px; }
+  .bmk-rib { width: 22px; height: 32px; font-size: 11px; }
+  .bmk-book { gap: 11px; padding: 0 10px 7px; }
+  .bmk-book-cover { width: 22px; height: 30px; }
+  .bmk-t { font-size: 13px; }
   /* 首屏 */
   .hero { min-height: auto; padding: 26px 2px 44px; }
   .hero-books { width: 172px; height: 140px; margin-bottom: 20px; }
@@ -1822,6 +1867,9 @@ html[data-skin="mono"] .btn--danger { color: var(--ink); border-color: var(--ink
 html[data-skin="mono"] .resume { box-shadow: none; }
 html[data-skin="mono"] .resume:hover { transform: none; border-color: var(--ink); box-shadow: none; }
 html[data-skin="mono"] .row:hover { background: transparent; box-shadow: none; outline: 1px solid var(--line); }
+html[data-skin="mono"] .bmk:hover { background: transparent; box-shadow: none; outline: 1px solid var(--line); }
+html[data-skin="mono"] .bmk-rib { background: var(--bg); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
+html[data-skin="mono"] .bmk-book-cover { background: var(--bg); color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
 html[data-skin="mono"] .fs { box-shadow: none; border-color: var(--ink); }
 html[data-skin="mono"] .field:focus { box-shadow: none; border-color: var(--ink); }
 
@@ -1988,7 +2036,7 @@ s.parentNode.insertBefore(hm, s);
     <span class="sf-lead">纸湖是开源项目（AGPL-3.0），源码与版本更新在</span>
     <span class="sf-lead-sm">AGPL-3.0 · 源码在</span>
     <a href="https://github.com/bizihucom/zihu" target="_blank" rel="noopener noreferrer">github.com/bizihucom/zihu</a>
-    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v1.7.8</a>
+    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v1.7.9</a>
   </footer>
 </div>
 
@@ -2417,7 +2465,7 @@ const IDENT_SHOW = { seal: '印章字', text: '名称与副标题', stats: '头�
 /* ---------- 版本：跟随 GitHub 仓库的最新 tag ---------- */
 const REPO = 'bizihucom/zihu';
 const REPO_URL = 'https://github.com/' + REPO;
-const APP_VER = '1.7.8';   // 离线兜底；发新 tag 时同步这里的数字
+const APP_VER = '1.7.9';   // 离线兜底；发新 tag 时同步这里的数字
 let GH_TAG = '';
 const verText = () => GH_TAG || ('v' + APP_VER);
 const verHref = () => (GH_TAG ? `${REPO_URL}/releases/tag/${GH_TAG}` : `${REPO_URL}/releases`);
@@ -2798,6 +2846,47 @@ function listHTML(list) {
   const rows = list.map(rowHTML).join('');
   return `<div class="row-head"><span></span><span>书名</span><span>进度</span><span>最近阅读</span><span>大小</span><span></span></div><div class="list">${rows}</div>`;
 }
+/* ---------- 书签模式：所有书的书签按书归堆，新的在前 ---------- */
+function bookmarkEntries() {
+  const q = S.query.trim().toLowerCase();
+  const out = [];
+  for (const b of S.books.values()) {
+    if (b.broken || !stateOk(b)) continue;
+    const c = S.cfg.books[b.id] || {}, bms = c.bookmarks || [];
+    if (!bms.length) continue;
+    const bookHay = (b.title + ' ' + ((c.meta && c.meta.author) || '')).toLowerCase();
+    const bookHit = !q || bookHay.includes(q);
+    for (const m of bms) {
+      if (!bookHit && !((m.title || '') + ' ' + (m.excerpt || '')).toLowerCase().includes(q)) continue;
+      out.push({ b, m });
+    }
+  }
+  return out.sort((x, y) => (y.m.at || 0) - (x.m.at || 0));
+}
+function bookmarkViewHTML() {
+  const list = bookmarkEntries();
+  if (!list.length) {
+    return S.query.trim()
+      ? emptyHTML('书签里没有符合条件的内容', '搜的是书名、章节名和书签摘到的文字，换个词试试。')
+      : emptyHTML('还没有书签', '阅读时点顶部的书签图标，或选中文字后选「书签」，就会收到这里。');
+  }
+  const groups = new Map();
+  for (const e of list) { const g = groups.get(e.b.id); if (g) g.items.push(e.m); else groups.set(e.b.id, { b: e.b, items: [e.m] }); }
+  // 章节名里常自带「第9章」，跟前面的章号重复，去掉它只留标题
+  const chName = (m) => {
+    const t = String(m.title || '').replace(/^[\s\u3000]*第[\s]*[0-9０-９零一二三四五六七八九十百千万两〇○]+[\s]*[章回卷集部篇节话][\s\u3000]*/, '').trim();
+    return `第 ${m.c + 1} 章${t ? ' · ' + esc(t) : ''}`;
+  };
+  const html = [...groups.values()].map(({ b, items }) => {
+    const cIdx = hashIdx(b.title, 8);
+    const rows = items.map((m, i) => `<div class="bmk" data-bmk="${esc(b.id)}" data-c="${m.c}" data-o="${m.o}" role="button" tabindex="0" style="--i:${Math.min(i, 12)}" aria-label="${esc(b.title)} ${chName(m)}">
+        <div class="bmk-rib" aria-hidden="true" style="--c:var(--c${cIdx})">${m.c + 1}</div>
+        <div class="bmk-main"><div class="bmk-h"><span class="bmk-ch">${chName(m)}</span><span class="bmk-at">${fmt.rel(m.at)}</span></div><div class="bmk-t">${esc(m.excerpt || m.title || '（这处没有摘到文字）')}</div></div>
+      </div>`).join('');
+    return `<div class="bmk-group"><div class="bmk-book"><div class="bmk-book-cover" aria-hidden="true" style="--c:var(--c${cIdx})">${esc(b.title[0] || '书')}</div><div class="bmk-book-title" title="${esc(b.title)}">${esc(b.title)}</div><div class="bmk-book-n">${items.length} 个书签</div></div>${rows}</div>`;
+  }).join('');
+  return `<div class="bmk-list">${html}</div>`;
+}
 function resumeHTML(b) {
   const c = S.cfg.books[b.id] || {}, pct = bookPct(b);
   const chName = c.progress && c.meta && c.meta.chapters ? `第 ${c.progress.c + 1} 章${c.progress.title ? ' · ' + esc(c.progress.title) : ''}` : (c.lastChapterTitle ? esc(c.lastChapterTitle) : '从头开始');
@@ -2820,6 +2909,7 @@ function statsBooks() {
     return [...S.books.values()].filter((b) => r.ids.has(b.id) && stateOk(b));
   }
   if (mode === 'fav') return filteredBooks().filter((b) => (S.cfg.books[b.id] || {}).favorite);
+  if (mode === 'bookmark') return filteredBooks().filter((b) => ((S.cfg.books[b.id] || {}).bookmarks || []).length);
   return filteredBooks();
 }
 function statsData(list) {
@@ -2914,22 +3004,25 @@ function heroHTML() {
 }
 function emptyHTML(h, p, acts = '') { return `<div class="empty">${ic('book')}<h3>${esc(h)}</h3><p>${esc(p)}</p>${acts ? `<div class="empty-acts">${acts}</div>` : ''}</div>`; }
 const skeletonHTML = `<div class="scan-line"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg><span class="t-shimmer" data-text="正在翻找书页…">正在翻找书页…</span></div><div class="skel-grid">${Array.from({ length: 12 }, () => '<div><div class="skel-cover skel-pulse"></div><div class="skel-line skel-pulse"></div><div class="skel-line w60 skel-pulse"></div><div class="skel-line w40 skel-pulse"></div></div>').join('')}</div>`;
-/* 书架模式：单本（平铺）/ 文件夹（按目录归堆）/ 合集（按条件归集） */
-const MODES = [['book', '单本'], ['folder', '文件夹'], ['collection', '合集'], ['fav', '收藏']];
+/* 书架模式：单本（平铺）/ 文件夹（按目录归堆）/ 合集（按条件归集）/ 收藏 / 书签 */
+const MODES = [['book', '单本'], ['folder', '文件夹'], ['collection', '合集'], ['fav', '收藏'], ['bookmark', '书签']];
 let viewTabs = null, modeTabs = null;
 function brokenBannerHTML() {
   if (!S.broken) return '';
   return `<div class="banner banner--warn">${ic('info')}<span>有 <b>${S.broken}</b> 本书找不到原始文件了，进度和书签都还在——重新导入同名 txt 就能接着读。</span><div class="spacer"></div><button class="btn btn--sm" data-act="pick-files">${ic('upload')} 重新导入</button></div>`;
 }
-let favShown = -1;
-/* 收藏胶囊上的数字：收藏数变了才写，顺便把选中态的 pill 对齐 */
-function syncFavCount() {
-  const el = $('#mode-tabs [data-val="fav"] .cnt'); if (!el) return;
-  const n = [...S.books.values()].filter((b) => (S.cfg.books[b.id] || {}).favorite).length;
-  if (n === favShown) return;
-  favShown = n;
-  el.textContent = n ? n : '';
-  if (S.cfg.shelf.mode === 'fav') requestAnimationFrame(() => modeTabs && modeTabs.snap());
+let favShown = -1, bmShown = -1;
+/* 收藏 / 书签胶囊上的数字：数变了才写，选中态顺便把 pill 对齐 */
+function syncTabCounts() {
+  const bar = $('#mode-tabs'); if (!bar) return;
+  const books = [...S.books.values()];
+  const fav = books.filter((b) => (S.cfg.books[b.id] || {}).favorite).length;
+  const bm = books.reduce((n, b) => n + (((S.cfg.books[b.id] || {}).bookmarks || []).length), 0);
+  let dirty = false;
+  if (fav !== favShown) { favShown = fav; const el = $('[data-val="fav"] .cnt', bar); if (el) el.textContent = fav || ''; dirty = true; }
+  if (bm !== bmShown) { bmShown = bm; const el = $('[data-val="bookmark"] .cnt', bar); if (el) el.textContent = bm || ''; dirty = true; }
+  const mode = S.cfg.shelf.mode;
+  if (dirty && (mode === 'fav' || mode === 'bookmark')) requestAnimationFrame(() => modeTabs && modeTabs.snap());
 }
 let statTucked = false, statLastTop = 0;
 function setStatTucked(v) {
@@ -2940,7 +3033,7 @@ function setStatTucked(v) {
 function renderShelf() {
   const wrap = $('#wrap'); const sh = S.cfg.shelf;
   renderStats();
-  syncFavCount();
+  syncTabCounts();
   $('#src-chip').hidden = !S.srcs.length;
   if (S.srcs.length) {
     const n = S.srcs.filter((s) => s.enabled).length;
@@ -2974,7 +3067,8 @@ function renderShelf() {
     const favList = list.filter((b) => (S.cfg.books[b.id] || {}).favorite);
     if (favList.length) html += sh.view === 'grid' ? `<div class="grid">${favList.map(cardHTML).join('')}</div>` : listHTML(favList);
     else html += emptyHTML(S.query.trim() ? '收藏里没有符合条件的书' : '还没有收藏的书', '在书架上点书封右上角的爱心，书就会收到这里。');
-  } else {
+  }
+  else if (mode === 'bookmark') html += bookmarkViewHTML(); else {
     const fsHtml = fsHTML(true);
     // 先给「书名 / 作者」命中的书，全文检索结果排在其后
     if (list.length) html += sh.view === 'grid' ? `<div class="grid">${list.map(cardHTML).join('')}</div>` : listHTML(list);
@@ -3799,6 +3893,12 @@ function bindShelf() {
     }
     const cback = e.target.closest('[data-col-back]'); if (cback) { S.colId = null; renderShelf(); return; }
     const colEl = e.target.closest('[data-col]'); if (colEl) { S.colId = colEl.dataset.col; renderShelf(); return; }
+    const bmk = e.target.closest('.bmk');
+    if (bmk) {
+      const b = S.books.get(bmk.dataset.bmk);
+      if (b) Reader.open(b, { c: +bmk.dataset.c, o: +bmk.dataset.o });
+      return;
+    }
     const fav = e.target.closest('.book-fav'); if (fav) { const b = S.books.get(fav.closest('[data-id]').dataset.id); e.stopPropagation(); toggleFav(b, fav); return; }
     const rfav = e.target.closest('.row-fav'); if (rfav) { const b = S.books.get(rfav.closest('[data-id]').dataset.id); e.stopPropagation(); const c = bookCfg(b.id); c.favorite = !c.favorite; Store.schedule(); renderShelf(); return; }
     const more = e.target.closest('.book-more'); if (more) { e.stopPropagation(); bookMenu(S.books.get(more.closest('[data-id]').dataset.id), more); return; }
@@ -3808,7 +3908,7 @@ function bindShelf() {
     const c = S.cfg.books[b.id];
     Reader.open(b, (c && c.progress) || { c: 0, o: 0 });
   });
-  wrap.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('[data-id],[data-folder],[data-col],[data-new-collection]')) { e.preventDefault(); e.target.click(); } });
+  wrap.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('[data-id],[data-folder],[data-col],[data-new-collection],[data-bmk]')) { e.preventDefault(); e.target.click(); } });
   wrap.addEventListener('contextmenu', (e) => { const el = e.target.closest('[data-id]'); if (!el) return; e.preventDefault(); const b = S.books.get(el.dataset.id); if (b) bookMenu(b, { getBoundingClientRect: () => ({ left: e.clientX, right: e.clientX, top: e.clientY, bottom: e.clientY, width: 0, height: 0 }) }); });
   // 书卡 3D 倾斜
   const MAX = 9;
@@ -3864,7 +3964,7 @@ function bindShelf() {
     try { await useFilesSource(files); } catch (err) { Toast.show('导入失败：' + (err.message || err.name), { icon: 'info' }); }
   });
   const sh0 = S.cfg.shelf;
-  $('#mode-tabs').innerHTML = `<span class="t-tabs-pill" aria-hidden="true"></span>` + MODES.map(([k, n]) => `<button class="t-tab" role="tab" data-val="${k}" aria-selected="${k === (sh0.mode || 'book')}">${n}${k === 'fav' ? '<span class="cnt"></span>' : ''}</button>`).join('');
+  $('#mode-tabs').innerHTML = `<span class="t-tabs-pill" aria-hidden="true"></span>` + MODES.map(([k, n]) => `<button class="t-tab" role="tab" data-val="${k}" aria-selected="${k === (sh0.mode || 'book')}">${n}${k === 'fav' || k === 'bookmark' ? '<span class="cnt"></span>' : ''}</button>`).join('');
   modeTabs = initTabs($('#mode-tabs'), (v) => { S.cfg.shelf.mode = v; S.cwd = ''; S.colId = null; Store.schedule(); renderShelf(); });
   // 筛选改成点统计块：本藏书=全部，在读/未读/读完/收藏各一格
   $('#stats').addEventListener('click', (e) => {
