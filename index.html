@@ -732,10 +732,15 @@ html.no-seal.no-text .brand { display: none; }
 }
 .toolbar .spacer { flex: 1; }
 
-/* 书架统计：单独一行，右对齐，大数字 */
-.statrow { display: flex; justify-content: center; padding: 0 28px 12px; }
-.stats { display: flex; align-items: flex-end; justify-content: flex-end; flex-wrap: wrap; row-gap: 12px; gap: clamp(18px, 2.6vw, 38px); width: 100%; max-width: 1240px; }
-.stat { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; min-width: 0; }
+/* 书架统计：一行等分居中，可点的格子兼作筛选 */
+.statrow { display: flex; justify-content: center; padding: 0 28px 14px; }
+.stats { display: flex; align-items: stretch; justify-content: space-between; gap: clamp(6px, 1.2vw, 18px); width: 100%; max-width: 1240px; }
+.stat { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 3px; min-width: 0; flex: 1 1 0; padding: 4px 6px; border-radius: 10px; }
+.stat--filter { cursor: pointer; transition: background-color .16s ease, color .16s ease; }
+.stat--filter:hover { background: color-mix(in oklch, var(--surface-2) 55%, transparent); }
+.stat--filter.is-on { background: color-mix(in oklch, var(--surface-2) 62%, transparent); }
+.stat--filter:hover .stat-num, .stat--filter.is-on .stat-num { color: var(--accent); }
+.stat--filter:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .stat-v { display: block; overflow: hidden; padding: 1px 0 4px; margin: -1px 0 -4px; }
 .stat-num {
   display: block; font-family: var(--font-serif); font-weight: 600; line-height: 1.06;
@@ -912,7 +917,6 @@ html.no-seal.no-text .brand { display: none; }
 .book--new .cover-plus { font-size: 34px; font-weight: 300; line-height: 1; margin-top: -2px; opacity: .8; }
 .book--new:hover .cover { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
 .book--new:hover .cover-plus { opacity: 1; }
-#filter-tabs { margin-left: 4px; }
 /* 面包屑：文件夹里再进一层时，能一眼看出自己在哪 */
 .crumbs { display: flex; align-items: center; gap: 6px; margin: 0 0 20px; font-size: 13px; color: var(--muted); flex-wrap: wrap; }
 .crumbs a { color: var(--ink-2); cursor: pointer; }
@@ -1074,8 +1078,8 @@ html.no-seal.no-text .brand { display: none; }
 @media (max-width: 560px) {
   .search { max-width: none; }
   .brand-name { display: none; }
-  .stats { gap: 18px; justify-content: flex-start; }
-  .stat-num { font-size: 24px; }
+  .stats { gap: 10px 4px; }
+  .stat-num { font-size: 22px; }
   .grid { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 24px 16px; }
   .cover-title { font-size: 15px; left: 20px; }
   .detail { grid-template-columns: 1fr; }
@@ -1416,14 +1420,13 @@ html { -webkit-text-size-adjust: 100%; }
   /* 模式与筛选两组胶囊：窄屏放不下一行就各自换行，别把页面撑出横向滚动 */
   .toolbar { padding: 2px 14px 10px; gap: 10px; row-gap: 8px; flex-wrap: wrap; }
   .toolbar .t-tabs { flex: 0 1 auto; max-width: 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
-  .toolbar #filter-tabs { margin-left: 0; }
   .toolbar .t-tabs::-webkit-scrollbar { display: none; }
   .toolbar .t-tab { flex: 0 0 auto; }
-  /* 统计：左对齐，字号收一档 */
-  .statrow { justify-content: flex-start; padding: 0 14px 10px; }
-  .stats { justify-content: flex-start; gap: 14px 20px; }
-  .stat { align-items: flex-start; }
-  .stat-num { font-size: 26px; }
+  /* 统计：三列网格，格子内居中 */
+  .statrow { padding: 0 14px 12px; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 4px; }
+  .stat { align-items: center; padding: 4px 2px; }
+  .stat-num { font-size: 24px; }
   /* 书架 */
   .content { padding: 8px 14px calc(30px + env(safe-area-inset-bottom)); }
   .grid { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 22px 14px; }
@@ -1947,7 +1950,6 @@ s.parentNode.insertBefore(hm, s);
   </header>
   <div class="toolbar">
     <div class="t-tabs" id="mode-tabs" role="tablist" aria-label="书架模式"><span class="t-tabs-pill" aria-hidden="true"></span></div>
-    <div class="t-tabs" id="filter-tabs" role="tablist" aria-label="筛选"><span class="t-tabs-pill" aria-hidden="true"></span></div>
   </div>
   <div class="statrow" id="statrow" hidden><div class="stats" id="stats" aria-live="polite"></div></div>
   <main class="content" id="content"><div class="wrap" id="wrap"></div>
@@ -1964,7 +1966,7 @@ s.parentNode.insertBefore(hm, s);
     <span class="sf-lead">纸湖是开源项目（AGPL-3.0），源码与版本更新在</span>
     <span class="sf-lead-sm">AGPL-3.0 · 源码在</span>
     <a href="https://github.com/bizihucom/zihu" target="_blank" rel="noopener noreferrer">github.com/bizihucom/zihu</a>
-    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v1.7.2</a>
+    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v1.7.3</a>
   </footer>
 </div>
 
@@ -2257,7 +2259,7 @@ const IDENT_SHOW = { seal: '印章字', text: '名称与副标题', stats: '头�
 /* ---------- 版本：跟随 GitHub 仓库的最新 tag ---------- */
 const REPO = 'bizihucom/zihu';
 const REPO_URL = 'https://github.com/' + REPO;
-const APP_VER = '1.7.2';   // 离线兜底；发新 tag 时同步这里的数字
+const APP_VER = '1.7.3';   // 离线兜底；发新 tag 时同步这里的数字
 let GH_TAG = '';
 const verText = () => GH_TAG || ('v' + APP_VER);
 const verHref = () => (GH_TAG ? `${REPO_URL}/releases/tag/${GH_TAG}` : `${REPO_URL}/releases`);
@@ -2646,20 +2648,35 @@ function resumeHTML(b) {
     <div class="resume-ghost" aria-hidden="true">${esc(b.title[0] || '续')}</div>
   </div>`;
 }
-function statsData() {
-  const all = [...S.books.values()]; let words = 0, known = 0, time = 0, done = 0, reading = 0;
-  for (const b of all) { const c = S.cfg.books[b.id]; if (!c) continue; time += c.readTime || 0; if (c.meta && c.meta.length) { words += c.meta.length; known++; } const st = bookState(b); if (st === 'done') done++; else if (st === 'reading') reading++; }
-  const out = [{ key: 'books', v: all.length, unit: '本藏书', render: (v) => fmt.num(Math.round(v)) }];
+/* 统计块口径：跟着当前列表走——单本是筛选后的书，文件夹是当前目录，合集是命中的书 */
+function statsBooks() {
+  const mode = S.cfg.shelf.mode || 'book';
+  if (mode === 'folder') { const cwd = S.cwd || ''; return filteredBooks().filter((b) => relOf(b).startsWith(cwd)); }
+  if (mode === 'collection' && S.colId) {
+    const c = (S.cfg.collections || []).find((x) => x.id === S.colId);
+    if (!c) return [];
+    const r = colResult(c); if (!r.sig) return [];
+    return [...S.books.values()].filter((b) => r.ids.has(b.id) && stateOk(b));
+  }
+  return filteredBooks();
+}
+function statsData(list) {
+  let words = 0, known = 0, time = 0, done = 0, reading = 0, unread = 0, fav = 0;
+  for (const b of list) { const c = S.cfg.books[b.id] || {}; time += c.readTime || 0; if (c.meta && c.meta.length) { words += c.meta.length; known++; } const st = bookState(b); if (st === 'done') done++; else if (st === 'reading') reading++; else unread++; if (c.favorite) fav++; }
+  const num = (v) => fmt.num(Math.round(v));
+  const out = [{ key: 'books', v: list.length, unit: '本藏书', filter: 'all', title: '看全部藏书', render: num }];
   if (known) {
     const wan = words >= 1e4;
-    out.push({ key: 'words', v: words, unit: wan ? '万字' : '字', render: (v) => (wan ? (v / 1e4).toFixed(1) : fmt.num(Math.round(v))) });
+    out.push({ key: 'words', v: words, unit: wan ? '万字' : '字', filter: null, render: (v) => (wan ? (v / 1e4).toFixed(1) : fmt.num(Math.round(v))) });
   }
   if (time >= 60) {
     const useH = time >= 3600;
-    out.push({ key: 'time', v: useH ? time / 3600 : Math.round(time / 60), unit: useH ? '小时阅读' : '分钟阅读', render: (v) => (useH ? v.toFixed(1) : fmt.num(Math.round(v))) });
+    out.push({ key: 'time', v: useH ? time / 3600 : Math.round(time / 60), unit: useH ? '小时阅读' : '分钟阅读', filter: null, render: (v) => (useH ? v.toFixed(1) : fmt.num(Math.round(v))) });
   }
-  out.push({ key: 'reading', v: reading, unit: '本在读', render: (v) => fmt.num(Math.round(v)) });
-  if (done) out.push({ key: 'done', v: done, unit: '本读完', render: (v) => fmt.num(Math.round(v)) });
+  out.push({ key: 'reading', v: reading, unit: '本在读', filter: 'reading', title: '只看在读', render: num });
+  out.push({ key: 'unread', v: unread, unit: '本未读', filter: 'unread', title: '只看未读', render: num });
+  out.push({ key: 'done', v: done, unit: '本读完', filter: 'done', title: '只看读完', render: num });
+  out.push({ key: 'fav', v: fav, unit: '本收藏', filter: 'fav', title: '只看收藏', render: num });
   return out;
 }
 const statSeen = new Map();
@@ -2683,13 +2700,13 @@ function animateNum(el, from, to, render) {
 /* 差分渲染：结构不变就只让变动的数字滚一次 */
 function renderStats() {
   const host = $('#stats'); const row = $('#statrow'); if (!host || !row) return;
-  const data = S.books.size ? statsData() : [];
+  const data = S.books.size ? statsData(statsBooks()) : [];
   row.hidden = !data.length;
   if (!data.length) { host.innerHTML = ''; host.dataset.sig = ''; statSeen.clear(); return; }
   const sig = data.map((d) => d.key + ':' + d.unit).join('|');
   if (host.dataset.sig !== sig) {
     host.dataset.sig = sig; statSeen.clear();
-    host.innerHTML = data.map((d) => `<div class="stat" data-k="${d.key}"><span class="stat-v"><span class="stat-num">${d.render(d.v)}</span></span><span class="stat-k">${d.unit}</span></div>`).join('');
+    host.innerHTML = data.map((d) => `<div class="stat${d.filter ? ' stat--filter' : ''}" data-k="${d.key}"${d.filter ? ` data-filter="${d.filter}" role="button" tabindex="0" title="${d.title || ''}"` : ''}><span class="stat-v"><span class="stat-num">${d.render(d.v)}</span></span><span class="stat-k">${d.unit}</span></div>`).join('');
     // 先按终值量一次宽度并锁定，再从 0 起滚——否则位数从 1 变到 5 会让整行左右跳
     for (const d of data) {
       const el = $(`.stat[data-k="${d.key}"] .stat-num`, host); if (!el) continue;
@@ -2697,6 +2714,13 @@ function renderStats() {
       el.textContent = d.render(0);
     }
   }
+  // 当前筛选落在哪个格子上
+  const cur = S.cfg.shelf.filter;
+  host.querySelectorAll('.stat--filter').forEach((el) => {
+    const on = el.dataset.filter === cur;
+    el.classList.toggle('is-on', on);
+    el.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
   for (const d of data) {
     const el = $(`.stat[data-k="${d.key}"] .stat-num`, host); if (!el) continue;
     // 索引过程中只安静地刷新数字，等全部索引完再统一滚一次
@@ -2729,22 +2753,15 @@ function heroHTML() {
 }
 function emptyHTML(h, p, acts = '') { return `<div class="empty">${ic('book')}<h3>${esc(h)}</h3><p>${esc(p)}</p>${acts ? `<div class="empty-acts">${acts}</div>` : ''}</div>`; }
 const skeletonHTML = `<div class="scan-line"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg><span class="t-shimmer" data-text="正在翻找书页…">正在翻找书页…</span></div><div class="skel-grid">${Array.from({ length: 12 }, () => '<div><div class="skel-cover skel-pulse"></div><div class="skel-line skel-pulse"></div><div class="skel-line w60 skel-pulse"></div><div class="skel-line w40 skel-pulse"></div></div>').join('')}</div>`;
-const FILTERS = [['all', '全部'], ['reading', '在读'], ['unread', '未读'], ['done', '读完'], ['fav', '收藏']];
 /* 书架模式：单本（平铺）/ 文件夹（按目录归堆）/ 合集（按条件归集） */
 const MODES = [['book', '单本'], ['folder', '文件夹'], ['collection', '合集']];
-function filterCounts() {
-  const cnt = { all: 0, reading: 0, unread: 0, done: 0, fav: 0 };
-  for (const b of S.books.values()) { cnt.all++; cnt[bookState(b)]++; if ((S.cfg.books[b.id] || {}).favorite) cnt.fav++; }
-  return cnt;
-}
-let filterTabs = null, viewTabs = null, modeTabs = null;
+let viewTabs = null, modeTabs = null;
 function brokenBannerHTML() {
   if (!S.broken) return '';
   return `<div class="banner banner--warn">${ic('info')}<span>有 <b>${S.broken}</b> 本书找不到原始文件了，进度和书签都还在——重新导入同名 txt 就能接着读。</span><div class="spacer"></div><button class="btn btn--sm" data-act="pick-files">${ic('upload')} 重新导入</button></div>`;
 }
 function renderShelf() {
   const wrap = $('#wrap'); const sh = S.cfg.shelf;
-  if (filterTabs) { const cnt = filterCounts(); filterTabs.tabs.forEach((t) => { const [k] = FILTERS.find((f) => f[0] === t.dataset.val); $('.cnt', t).textContent = k === 'all' ? '' : (cnt[k] ?? ''); }); }
   renderStats();
   $('#src-chip').hidden = !S.srcs.length;
   if (S.srcs.length) {
@@ -3651,12 +3668,20 @@ function bindShelf() {
   const sh0 = S.cfg.shelf;
   $('#mode-tabs').innerHTML = `<span class="t-tabs-pill" aria-hidden="true"></span>` + MODES.map(([k, n]) => `<button class="t-tab" role="tab" data-val="${k}" aria-selected="${k === (sh0.mode || 'book')}">${n}</button>`).join('');
   modeTabs = initTabs($('#mode-tabs'), (v) => { S.cfg.shelf.mode = v; S.cwd = ''; S.colId = null; Store.schedule(); renderShelf(); });
-  $('#filter-tabs').innerHTML = `<span class="t-tabs-pill" aria-hidden="true"></span>` + FILTERS.map(([k, n]) => `<button class="t-tab" role="tab" data-val="${k}" aria-selected="${k === sh0.filter}">${n}<span class="cnt"></span></button>`).join('');
-  filterTabs = initTabs($('#filter-tabs'), (v) => { S.cfg.shelf.filter = v; Store.schedule(); renderShelf(); });
+  // 筛选改成点统计块：本藏书=全部，在读/未读/读完/收藏各一格
+  $('#stats').addEventListener('click', (e) => {
+    const el = e.target.closest('.stat[data-filter]'); if (!el) return;
+    S.cfg.shelf.filter = el.dataset.filter; Store.schedule(); renderShelf();
+  });
+  $('#stats').addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const el = e.target.closest('.stat[data-filter]'); if (!el) return;
+    e.preventDefault(); el.click();
+  });
   viewTabs = initTabs($('#view-tabs'), (v) => { S.cfg.shelf.view = v; Store.schedule(); renderShelf(); });
   viewTabs.set(S.cfg.shelf.view, false, false);
   systemDark.addEventListener('change', () => { if (S.cfg.shelf.theme === 'auto') applyShelfTheme(); });
-  window.addEventListener('resize', () => { filterTabs && filterTabs.snap(); viewTabs && viewTabs.snap(); });
+  window.addEventListener('resize', () => { viewTabs && viewTabs.snap(); });
 
   // 拖放
   const drop = $('#drop'); let depth = 0;
@@ -4371,9 +4396,8 @@ window.addEventListener('unhandledrejection', (e) => { if (!booted) bootFail(e.r
   if (MOBILE) $('#file-pick-files').removeAttribute('accept');
   syncPrimary();
   await loadConfig(); applySettings(); applyShelfTheme();   // 配置落地后重算一次：开头那次用的是内存默认值
-  // 模式与筛选的选中态跟着配置走，别等扫描跑完——书多的时候那几秒里高亮是错的
+  // 模式的选中态跟着配置走，别等扫描跑完——书多的时候那几秒里高亮是错的
   modeTabs.set(S.cfg.shelf.mode || 'book', false, false);
-  filterTabs.set(S.cfg.shelf.filter, false, false);
   applyVersion(); syncVersion(); fetchVisits();   // 计数不 await：慢一点不该拖住书架
   booted = true; window.__zjReady = true;   // 到这里界面已经可交互：关掉看门狗，之后的错误只提示、不再整页兜底
   const bootFallback = $('#boot-fallback'); if (bootFallback) bootFallback.hidden = true;
