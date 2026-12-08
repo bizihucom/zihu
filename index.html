@@ -1055,6 +1055,12 @@ html[data-mode="dark"] .layer-backdrop { background: rgb(0 0 0 / .55); }
 [data-theme="ink"]    { --rd-bg: oklch(0.28 0.015 250); --rd-fg: oklch(0.86 0.01 85); --rd-muted: oklch(0.64 0.012 85); --rd-line: oklch(0.38 0.015 250); --rd-panel-bg: oklch(0.24 0.015 250); --rd-btn-bg: oklch(0.33 0.015 250); --rd-accent: oklch(0.74 0.13 35); color-scheme: dark; }
 [data-theme="night"]  { --rd-bg: oklch(0.2 0.012 260); --rd-fg: oklch(0.8 0.01 85); --rd-muted: oklch(0.6 0.012 85); --rd-line: oklch(0.3 0.012 260); --rd-panel-bg: oklch(0.17 0.012 260); --rd-btn-bg: oklch(0.26 0.012 260); --rd-accent: oklch(0.72 0.13 35); color-scheme: dark; }
 [data-theme="black"]  { --rd-bg: oklch(0.13 0 0); --rd-fg: oklch(0.78 0 0); --rd-muted: oklch(0.56 0 0); --rd-line: oklch(0.24 0 0); --rd-panel-bg: oklch(0.11 0 0); --rd-btn-bg: oklch(0.2 0 0); --rd-accent: oklch(0.7 0.14 35); color-scheme: dark; }
+/* 皮肤专属纸色：只在对应皮肤下出现在「背景」里（JS 侧按 THEMES.skin 过滤）。
+   苹果取系统中性色（纯白 / systemGray6），黑白取纯白纯黑，去掉一切色相。 */
+[data-theme="apple-white"] { --rd-bg: #ffffff; --rd-fg: #1d1d1f; --rd-muted: #8e8e93; --rd-line: #e5e5ea; --rd-panel-bg: #f7f7f9; --rd-btn-bg: #ececf0; --rd-accent: #007aff; color-scheme: light; }
+[data-theme="apple-slate"] { --rd-bg: #1c1c1e; --rd-fg: #e8e8ed; --rd-muted: #8e8e93; --rd-line: #38383a; --rd-panel-bg: #2c2c2e; --rd-btn-bg: #3a3a3c; --rd-accent: #0a84ff; color-scheme: dark; }
+[data-theme="mono-white"]  { --rd-bg: #ffffff; --rd-fg: #111111; --rd-muted: #767676; --rd-line: #e2e2e2; --rd-panel-bg: #fafafa; --rd-btn-bg: #f0f0f0; --rd-accent: #111111; color-scheme: light; }
+[data-theme="mono-black"]  { --rd-bg: #000000; --rd-fg: #ededed; --rd-muted: #8a8a8a; --rd-line: #262626; --rd-panel-bg: #0c0c0c; --rd-btn-bg: #1a1a1a; --rd-accent: #ffffff; color-scheme: dark; }
 .reader, .rd-skin { --rd-accent-soft: color-mix(in oklch, var(--rd-accent) 14%, transparent); }
 .rd-skin {
   background: var(--rd-panel-bg); color: var(--rd-fg);
@@ -1252,6 +1258,8 @@ html[data-mode="dark"] .layer-backdrop { background: rgb(0 0 0 / .55); }
 .set-group { padding: 12px 18px 14px; border-bottom: 1px solid var(--rd-line); }
 .set-group:last-child { border-bottom: 0; }
 .set-group h4 { margin: 0 0 8px; font-size: 12px; font-weight: 500; color: var(--rd-muted); letter-spacing: .08em; display: flex; align-items: center; gap: 6px; }
+.set-group h4 .linkbtn { margin-left: auto; font-size: 11px; font-weight: 400; letter-spacing: .02em; color: var(--rd-accent); text-decoration: underline; text-underline-offset: 2px; }
+.set-group h4 .linkbtn:hover { opacity: .75; }
 .set-group h4 .ic { width: 14px; height: 14px; }
 .set-row { display: flex; align-items: center; gap: 12px; min-height: 36px; }
 .set-row + .set-row { margin-top: 6px; }
@@ -1532,16 +1540,37 @@ html[data-skin="aerial"] .menu { border-radius: 16px; box-shadow: inset 0 1px 0 
 html[data-skin="aerial"] .layer-backdrop { background: rgb(0 0 0 / .32); -webkit-backdrop-filter: blur(14px) saturate(160%); backdrop-filter: blur(14px) saturate(160%); }
 html[data-skin="aerial"][data-mode="dark"] .layer-backdrop { background: rgb(0 0 0 / .58); }
 
-/* 阅读器的壳：工具栏与侧栏同样玻璃化，纸色会从下面透上来（正好是 Apple Books 的观感） */
+/* 阅读器的壳：工具栏与侧栏同样玻璃化，纸色会从下面透上来（正好是 Apple Books 的观感）。
+   纸张本身（--rd-bg/--rd-fg/正文字体）不在这里动，那是「背景」与「字体」的职责。 */
 html[data-skin="aerial"] .reader { --rd-bar-bg: color-mix(in srgb, var(--rd-bg) 64%, transparent); }
 html[data-skin="aerial"] .rd-bar { -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
+html[data-skin="aerial"] .rd-bar--top { border-bottom-color: color-mix(in srgb, var(--rd-line) 60%, transparent); }
+html[data-skin="aerial"] .rd-bar--bottom { border-top-color: color-mix(in srgb, var(--rd-line) 60%, transparent); padding-bottom: 12px; }
 html[data-skin="aerial"] .rd-panel {
   background: color-mix(in srgb, var(--rd-panel-bg) 84%, transparent);
   -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / .06), var(--shadow-3);
 }
-html[data-skin="aerial"] .rd-panel--left { border-right-color: var(--rd-line); }
-html[data-skin="aerial"] .rd-panel--right { border-left-color: var(--rd-line); }
+html[data-skin="aerial"] .rd-panel--left { border-right-color: var(--rd-line); border-right-width: .5px; }
+html[data-skin="aerial"] .rd-panel--right { border-left-color: var(--rd-line); border-left-width: .5px; }
+/* 面板里的控件：iOS 的做法是小圆角矩形 + 分组标题用极小字号，而不是分节线 */
+html[data-skin="aerial"] .rd-panel .set-group { border-bottom-color: color-mix(in srgb, var(--rd-line) 55%, transparent); }
+html[data-skin="aerial"] .rd-panel .set-group h4 { letter-spacing: .02em; font-size: 12px; font-weight: 600; }
+html[data-skin="aerial"] .rd-panel .fchip { border-radius: var(--r-pill); padding: 0 14px; }
+html[data-skin="aerial"] .rd-panel .stepbtn { border-radius: 50%; }
+html[data-skin="aerial"] .rd-panel .seg { border-radius: 9px; padding: 2px; }
+html[data-skin="aerial"] .rd-panel .seg button { border-radius: 7px; }
+html[data-skin="aerial"] .rd-panel .seg button[aria-pressed="true"] { box-shadow: 0 1px 2px rgb(0 0 0 / .12), 0 0 0 .5px rgb(0 0 0 / .04); }
+html[data-skin="aerial"] .toc li.is-current button { border-left-width: 3px; }
+html[data-skin="aerial"] .bm li, html[data-skin="aerial"] .bm button, html[data-skin="aerial"] .srl button { border-radius: 12px; }
+/* 划词条：Apple 的编辑菜单是一块白色毛玻璃，不是反色块 */
+html[data-skin="aerial"] .sel-pop {
+  background: color-mix(in srgb, var(--rd-panel-bg) 86%, transparent);
+  color: var(--rd-fg);
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .1), inset 0 0 0 .5px rgb(0 0 0 / .06), var(--shadow-3);
+}
+html[data-skin="aerial"] .rd-curtain-inner { border-radius: 22px; }
 
 /* 卡面：焦点浮起（tvOS 的聚焦是整块抬起，不是描边） */
 html[data-skin="aerial"] .book-cover { transition: transform var(--duration-medium) var(--ease-smooth-out); }
@@ -1720,6 +1749,34 @@ html[data-skin="mono"] .rd-bar,
 html[data-skin="mono"] .rd-panel { -webkit-backdrop-filter: none; backdrop-filter: none; }
 html[data-skin="mono"] .rd-panel { box-shadow: none; }
 html[data-skin="mono"] .rd-bar--top { border-bottom: 1px solid var(--rd-line); }
+/* 阅读器的壳：一切圆角归零到 2px，没有阴影，只留线条 */
+html[data-skin="mono"] .rd-bar--bottom { border-top: 1px solid var(--ink); }
+html[data-skin="mono"] .rd-panel--left { border-right: 1px solid var(--ink); }
+html[data-skin="mono"] .rd-panel--right { border-left: 1px solid var(--ink); }
+html[data-skin="mono"] .rd-panel .set-group h4 { letter-spacing: .14em; font-weight: 400; }
+html[data-skin="mono"] .rd-panel .fchip,
+html[data-skin="mono"] .rd-panel .stepbtn,
+html[data-skin="mono"] .rd-panel .seg,
+html[data-skin="mono"] .rd-panel .seg button,
+html[data-skin="mono"] .bm li,
+html[data-skin="mono"] .bm button,
+html[data-skin="mono"] .srl button,
+html[data-skin="mono"] .sel-pop,
+html[data-skin="mono"] .rd-curtain-inner { border-radius: 2px; }
+html[data-skin="mono"] .rd-panel .seg button[aria-pressed="true"] { box-shadow: none; background: var(--rd-fg); color: var(--rd-bg); }
+html[data-skin="mono"] .rd-panel .stepbtn { border-color: var(--ink); }
+html[data-skin="mono"] .rd-panel .fchip[aria-pressed="true"] { border-color: var(--ink); }
+/* 色块从圆点改成方块：和整套的直角语言一致 */
+html[data-skin="mono"] .sw { border-radius: 2px; box-shadow: inset 0 0 0 2px var(--rd-panel-bg), 0 0 0 1px var(--rd-line); }
+html[data-skin="mono"] .sw i { border-radius: 0; inset: 5px; }
+html[data-skin="mono"] .sw i::after { display: none; }
+html[data-skin="mono"] .sw[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--rd-panel-bg), 0 0 0 2px var(--rd-fg); }
+html[data-skin="mono"] .sw:hover { transform: none; }
+html[data-skin="mono"] .toc button { border-left-width: 1px; }
+html[data-skin="mono"] .toc li.is-current button { border-left-width: 3px; font-weight: 400; }
+html[data-skin="mono"] .sel-pop { background: var(--rd-fg); color: var(--rd-bg); box-shadow: none; }
+html[data-skin="mono"] .rd-edge:hover { background: transparent; box-shadow: inset 0 0 0 1px var(--rd-line); }
+html[data-skin="mono"] .rd-next { border-radius: 2px; box-shadow: none; border: 1px solid var(--rd-line); }
 
 /* 分段控件：黑白两态 */
 html[data-skin="mono"] .segbar { border: 1px solid var(--line); background: transparent; border-radius: var(--r-md); }
@@ -1832,7 +1889,7 @@ html[data-skin="mono"][data-mode="dark"] .segbar button[aria-pressed="true"] {
     <span class="sf-lead">纸湖是开源项目（AGPL-3.0），源码与版本更新在</span>
     <span class="sf-lead-sm">AGPL-3.0 · 源码在</span>
     <a href="https://github.com/bizihucom/zihu" target="_blank" rel="noopener noreferrer">github.com/bizihucom/zihu</a>
-    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v1.1.9</a>
+    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v1.2.0</a>
   </footer>
 </div>
 
@@ -2120,7 +2177,7 @@ const IDENTITY_DEFAULTS = { seal: '纸', name: '纸湖', sub: '本地小说阅�
 /* ---------- 版本：跟随 GitHub 仓库的最新 tag ---------- */
 const REPO = 'bizihucom/zihu';
 const REPO_URL = 'https://github.com/' + REPO;
-const APP_VER = '1.1.9';   // 离线兜底；发新 tag 时同步这里的数字
+const APP_VER = '1.2.0';   // 离线兜底；发新 tag 时同步这里的数字
 let GH_TAG = '';
 const verText = () => GH_TAG || ('v' + APP_VER);
 const verHref = () => (GH_TAG ? `${REPO_URL}/releases/tag/${GH_TAG}` : `${REPO_URL}/releases`);
@@ -2153,7 +2210,7 @@ async function syncVersion() {
 const LEGACY_IDENTITY = { seal: '纸', name: '纸间', sub: '本地小说阅读器', title: '' };
 const DEFAULTS = {
   version: 1, app: '纸湖', identity: { ...IDENTITY_DEFAULTS },
-  settings: { theme: 'paper', font: 'serif', size: 18, lh: 1.9, ls: 0, pp: 0.9, margin: 2, mode: 'page', anim: 'slide', ttsRate: 1, autoSec: 8, wheel: true, tapZone: true },
+  settings: { theme: 'paper', font: 'serif', size: 18, lh: 1.9, ls: 0, pp: 0.9, margin: 2, mode: 'page', anim: 'slide', ttsRate: 1, autoSec: 8, wheel: true, tapZone: true, autoTheme: true },
   shelf: { view: 'grid', sort: 'recent', filter: 'all', theme: 'auto', skin: 'paper' },
   lastBook: null,
   books: {},
@@ -2165,17 +2222,28 @@ const FONTS = {
   fang: { name: '仿宋', family: '"FangSong","STFangsong","FangSong_GB2312",仿宋,serif' },
   wenkai: { name: '文楷', family: '"LXGW WenKai","LXGW WenKai Screen","LXGW WenKai GB","Kaiti SC","KaiTi",serif' },
 };
+/* skin 字段表示「只在对应皮肤下出现」：皮肤换了之后这类主题没有意义，会回落到该皮肤默认 */
 const THEMES = [
   { id: 'paper', name: '纸白', bg: '#f7f5f0' }, { id: 'sepia', name: '羊皮纸', bg: '#e8d6b0' }, { id: 'jade', name: '青玉', bg: '#cfe3d0' },
   { id: 'ink', name: '水墨', bg: '#3b4049' }, { id: 'night', name: '夜读', bg: '#2b2b31' }, { id: 'black', name: '玄黑', bg: '#141414' },
+  { id: 'apple-white', name: '白纸', bg: '#ffffff', skin: 'aerial' }, { id: 'apple-slate', name: '深空灰', bg: '#1c1c1e', skin: 'aerial' },
+  { id: 'mono-white', name: '纯白', bg: '#ffffff', skin: 'mono' }, { id: 'mono-black', name: '纯黑', bg: '#000000', skin: 'mono' },
 ];
+const DARK_THEMES = ['ink', 'night', 'black', 'apple-slate', 'mono-black'];
+/* 各皮肤的默认纸色：界面明暗切换、或从别的皮肤切过来时用这套 */
+const SKIN_PAPER = {
+  paper: { light: 'paper', dark: 'ink' },
+  aerial: { light: 'apple-white', dark: 'apple-slate' },
+  mono: { light: 'mono-white', dark: 'mono-black' },
+};
+const themeById = (id) => THEMES.find((t) => t.id === id) || THEMES[0];
 const MARGINS = [{ name: '窄', px: 36 }, { name: '适中', px: 72 }, { name: '宽', px: 120 }];
 
 const S = {
   cfg: JSON.parse(JSON.stringify(DEFAULTS)),
   books: new Map(), dir: null, dirName: '', pendingDir: null, writable: false, source: null, files: null,
   srcs: [], srcSeq: 0, filesSaved: true, broken: 0,
-  query: '', scanning: false, indexing: false, readTimer: 0,
+  query: '', scanning: false, indexing: false, readTimer: 0, cfgReady: false, modeSeen: null,
   fs: { q: '', seq: 0, status: 'idle', running: false, done: 0, total: 0, hits: 0, skipped: 0, books: new Map(), expanded: new Set() },
 };
 const Store = {
@@ -2202,7 +2270,7 @@ function mergeCfg(saved) {
   if (c.identity && Object.entries(LEGACY_IDENTITY).every(([k, v]) => String(c.identity[k] || '').trim() === v)) identity = { ...IDENTITY_DEFAULTS };
   return { ...DEFAULTS, ...c, app: DEFAULTS.app, identity, settings: { ...DEFAULTS.settings, ...(c.settings || {}) }, shelf: { ...DEFAULTS.shelf, ...(c.shelf || {}) }, books: c.books || {} };
 }
-async function loadConfig() { S.cfg = mergeCfg(await Store.load()); applyBrand(); }
+async function loadConfig() { S.cfg = mergeCfg(await Store.load()); S.cfgReady = true; applyBrand(); }
 const bookCfg = (id) => (S.cfg.books[id] ||= { addedAt: Date.now() });
 function bookPct(b) { const c = S.cfg.books[b.id]; return c ? (c.finished ? 1 : c.percent || 0) : 0; }
 function bookState(b) { const c = S.cfg.books[b.id]; if (!c || (!c.progress && !c.percent && !c.finished)) return 'unread'; return bookPct(b) >= 0.98 ? 'done' : 'reading'; }
@@ -2919,7 +2987,7 @@ function showSettings() {
   $$('#set-skin button').forEach((b) => (b.onclick = () => {
     sh.skin = b.dataset.v;
     $$('#set-skin button').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.v === sh.skin)));
-    applyShelfTheme(); Store.schedule();
+    applyShelfTheme({ skinPicked: true }); Store.schedule();
   }));
   $('#set-theme').onchange = (e) => { sh.theme = e.target.value; Store.schedule(); applyShelfTheme(); };
   $('#set-sort').onchange = (e) => { sh.sort = e.target.value; Store.schedule(); renderShelf(); };
@@ -2975,12 +3043,34 @@ async function importConfig(file) {
 /* 界面风格（皮肤）：paper = 原有的宣纸墨印；aerial = 仿 tvOS 的玻璃与系统色。
    皮肤只换界面这层壳，阅读器正文配色仍由 settings.theme 单独控制。 */
 const SKINS = [{ v: 'paper', n: '纸感' }, { v: 'aerial', n: '苹果' }, { v: 'mono', n: '黑白' }];
-function applyShelfTheme() {
-  const t = S.cfg.shelf.theme; const mode = t === 'auto' ? (systemDark.matches ? 'dark' : 'light') : t;
+function applyShelfTheme(opts) {
+  const sh = S.cfg.shelf, st = S.cfg.settings;
+  const mode = sh.theme === 'auto' ? (systemDark.matches ? 'dark' : 'light') : sh.theme;
   const root = document.documentElement;
+  const skin = SKINS.some((s) => s.v === sh.skin) ? sh.skin : 'paper';
+  const prevSkin = root.dataset.skin;
+  const swapPaper = (id) => {
+    if (st.theme === id) return;
+    st.theme = id;
+    applySettings();
+    if (S.cfgReady) Store.schedule();
+    if (Reader.isOpen && Reader.layout) Reader.layout();
+  };
+
+  // 1) 皮肤专属纸色：换了皮肤，旧主题就不适用了，回到新皮肤的默认纸色。
+  //    用户在设置里主动点皮肤时，「纸白」这种出厂值也跟着换（不然切到苹果还是米黄纸）；
+  //    只是启动时读配置则不插手，免得把你在某皮肤下手选的纸色改掉。
+  const cur = themeById(st.theme);
+  const picked = !!(opts && opts.skinPicked);
+  if (prevSkin && prevSkin !== skin && (cur.skin || (picked && st.theme === 'paper'))) swapPaper(SKIN_PAPER[skin][mode]);
+
+  // 2) 界面明暗联动：只在明暗真的变了才动（启动那次不动，免得改掉你挑好的纸色）。
+  //    手动选过背景之后 autoTheme 为 false，这里就不再插手，直到你点「跟随界面」。
+  if (S.modeSeen && S.modeSeen !== mode && st.autoTheme !== false) swapPaper(SKIN_PAPER[skin][mode]);
+  S.modeSeen = mode;
+
   root.dataset.mode = mode;
-  const skin = S.cfg.shelf.skin;
-  root.dataset.skin = SKINS.some((s) => s.v === skin) ? skin : 'paper';
+  root.dataset.skin = skin;
   $('#theme-swap').dataset.state = mode === 'dark' ? 'b' : 'a';
 }
 function cycleShelfTheme() {
@@ -3565,11 +3655,13 @@ const Reader = {
   /* ---------- 设置面板 ---------- */
   renderSettings() {
     const R = this; const s = S.cfg.settings; const body = $('#r-right-body');
+    const skinNow = SKINS.some((x) => x.v === S.cfg.shelf.skin) ? S.cfg.shelf.skin : 'paper';
+    const themes = THEMES.filter((t) => !t.skin || t.skin === skinNow);
     const slider = (id, label, min, max, step, val, fmtFn, unit) => `<div class="set-row"><label>${label}</label><input type="range" class="rng" id="${id}" min="${min}" max="${max}" step="${step}" value="${val}"><span class="val" id="${id}-v">${fmtFn(val)}${unit}</span></div>`;
     const seg = (id, opts, cur) => `<div class="set-row"><div class="seg" id="${id}">${opts.map((o) => `<button data-v="${o.v}" aria-pressed="${o.v === cur}">${o.n}</button>`).join('')}</div></div>`;
     const toggle = (id, label, on, desc) => `<div class="set-row"><div style="flex:1;min-width:0"><div>${label}</div>${desc ? `<div style="font-size:12px;color:var(--rd-muted)">${desc}</div>` : ''}</div><button class="t-toggle" id="${id}" role="switch" data-on="${!!on}" aria-label="${label}"><span class="t-toggle-thumb"></span></button></div>`;
     body.innerHTML = `
-      <div class="set-group"><h4>${ic('sun')} 背景</h4><div class="sws">${THEMES.map((t) => `<button class="sw" data-th="${t.id}" aria-pressed="${t.id === s.theme}" title="${t.name}" style="--sw:${t.bg};--sw-fg:${['ink', 'night', 'black'].includes(t.id) ? '#eee' : '#333'}"><i></i></button>`).join('')}</div></div>
+      <div class="set-group"><h4>${ic('sun')} 背景${s.autoTheme === false ? `<button class="linkbtn" id="follow-mode" title="界面切到深色时，纸张也一起变深">跟随界面</button>` : ''}</h4><div class="sws">${themes.map((t) => `<button class="sw" data-th="${t.id}" aria-pressed="${t.id === s.theme}" title="${t.name}" style="--sw:${t.bg};--sw-fg:${DARK_THEMES.includes(t.id) ? '#eee' : '#333'}"><i></i></button>`).join('')}</div></div>
       <div class="set-group"><h4>${ic('type')} 字体</h4><div class="set-row"><div class="fonts">${Object.entries(FONTS).map(([k, f]) => `<button class="fchip" data-f="${k}" aria-pressed="${k === s.font}" style="font-family:${f.family}" title="切换为${f.name}">${f.name}</button>`).join('')}</div></div>
         <div class="set-row" style="margin-top:10px"><button class="stepbtn" id="sz-minus">${ic('minus')}</button>${slider('sz', '字号', 13, 32, 1, s.size, (v) => v, 'px')}<button class="stepbtn" id="sz-plus">${ic('plus')}</button></div>
         ${slider('lh', '行距', 1.3, 2.6, 0.05, s.lh, (v) => (+v).toFixed(2), '')}
@@ -3590,7 +3682,12 @@ const Reader = {
     const bindSlider = (id, fn) => { const el = $('#' + id); setRangeFill(el); el.addEventListener('input', () => { setRangeFill(el); $('#' + id + '-v').textContent = (id === 'lh' ? (+el.value).toFixed(2) : id === 'pp' ? (+el.value).toFixed(1) + 'em' : id === 'ls' ? Math.round(el.value * 100) : id === 'rate' ? (+el.value).toFixed(1) + '×' : el.value + (id === 'auto' ? ' 秒' : 'px')); fn(+el.value); }); };
     bindSlider('sz', (v) => { s.size = v; upd(); }); bindSlider('lh', (v) => { s.lh = v; upd(); }); bindSlider('pp', (v) => { s.pp = v; upd(); }); bindSlider('ls', (v) => { s.ls = v; upd(); }); bindSlider('rate', (v) => { s.ttsRate = v; Store.schedule(); if (R.tts.active) R.startTTS(); }); bindSlider('auto', (v) => { s.autoSec = v; Store.schedule(); if (R.autoTimer) R.startAuto(); });
     $('#sz-minus').onclick = () => { s.size = clamp(s.size - 1, 13, 32); R.renderSettings(); upd(); }; $('#sz-plus').onclick = () => { s.size = clamp(s.size + 1, 13, 32); R.renderSettings(); upd(); };
-    $$('.sw', body).forEach((b) => b.addEventListener('click', () => { s.theme = b.dataset.th; applySettings(); Store.schedule(); R.renderSettings(); }));
+    $$('.sw', body).forEach((b) => b.addEventListener('click', () => { s.theme = b.dataset.th; s.autoTheme = false; applySettings(); Store.schedule(); R.renderSettings(); }));
+    const follow = $('#follow-mode'); if (follow) follow.onclick = () => {
+      s.autoTheme = true;
+      s.theme = SKIN_PAPER[skinNow][document.documentElement.dataset.mode === 'dark' ? 'dark' : 'light'];
+      applySettings(); Store.schedule(); R.renderSettings(); R.layout();
+    };
     $$('.fchip', body).forEach((b) => b.addEventListener('click', () => { s.font = b.dataset.f; R.applySettingChange(true); R.renderSettings(); }));
     const bindSeg = (id, fn) => $$('#' + id + ' button').forEach((b) => b.addEventListener('click', () => { $$('#' + id + ' button').forEach((x) => x.setAttribute('aria-pressed', 'false')); b.setAttribute('aria-pressed', 'true'); fn(b.dataset.v); }));
     bindSeg('margin', (v) => { s.margin = +v; upd(); }); bindSeg('mode', (v) => { s.mode = v; upd(); }); bindSeg('sleep', (v) => { R.setSleep(+v); R.renderSettings(); });
