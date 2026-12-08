@@ -746,6 +746,9 @@ html[data-mode="dark"] .layer-backdrop { background: rgb(0 0 0 / .55); }
   font-size: 11.5px; color: var(--muted); line-height: 1.75; text-align: center;
 }
 .set-foot { margin: 14px 0 0; font-size: 12px; line-height: 1.9; color: var(--muted); }
+.set-num { font-size: 14px; font-weight: 500; color: var(--ink); font-variant-numeric: tabular-nums; letter-spacing: .01em; white-space: nowrap; }
+.set-ver { font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; text-decoration: none; white-space: nowrap; padding-bottom: 1px; border-bottom: 1px dashed color-mix(in oklch, var(--muted) 55%, transparent); transition: color var(--duration-quick) var(--ease-out), border-color var(--duration-quick) var(--ease-out); }
+.set-ver:hover { color: var(--accent); border-bottom-color: var(--accent); }
 .site-foot a, .set-foot a {
   color: var(--ink-2); text-decoration: none; padding-bottom: 1px;
   border-bottom: 1px dashed color-mix(in oklch, var(--muted) 55%, transparent);
@@ -1786,6 +1789,15 @@ html[data-skin="mono"][data-mode="dark"] .segbar button[aria-pressed="true"] {
   background: var(--ink); color: var(--bg); box-shadow: none;
 }
 </style>
+<script>
+var _hmt = _hmt || [];
+(function() {
+var hm = document.createElement("script");
+hm.src = "https://hm.baidu.com/hm.js?a7703b63a3f32710ff147c68c863378a";
+var s = document.getElementsByTagName("script")[0];
+s.parentNode.insertBefore(hm, s);
+})();
+</script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -1889,7 +1901,7 @@ html[data-skin="mono"][data-mode="dark"] .segbar button[aria-pressed="true"] {
     <span class="sf-lead">纸湖是开源项目（AGPL-3.0），源码与版本更新在</span>
     <span class="sf-lead-sm">AGPL-3.0 · 源码在</span>
     <a href="https://github.com/bizihucom/zihu" target="_blank" rel="noopener noreferrer">github.com/bizihucom/zihu</a>
-    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v1.2.0</a>
+    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v1.3.0</a>
   </footer>
 </div>
 
@@ -2177,7 +2189,7 @@ const IDENTITY_DEFAULTS = { seal: '纸', name: '纸湖', sub: '本地小说阅�
 /* ---------- 版本：跟随 GitHub 仓库的最新 tag ---------- */
 const REPO = 'bizihucom/zihu';
 const REPO_URL = 'https://github.com/' + REPO;
-const APP_VER = '1.2.0';   // 离线兜底；发新 tag 时同步这里的数字
+const APP_VER = '1.3.0';   // 离线兜底；发新 tag 时同步这里的数字
 let GH_TAG = '';
 const verText = () => GH_TAG || ('v' + APP_VER);
 const verHref = () => (GH_TAG ? `${REPO_URL}/releases/tag/${GH_TAG}` : `${REPO_URL}/releases`);
@@ -2206,6 +2218,25 @@ async function syncVersion() {
       return;
     } catch (e) { /* 离线或请求失败就沿用兜底版本 */ }
   }
+}
+/* 访问计数：每次加载只发一个 +1 请求，不带任何阅读内容。
+   失败一律静默——file:// 打开、离线、本地起服务（没有这个接口）都属于正常情况，
+   计数不该影响读书。 */
+async function fetchVisits() {
+  const KEY = 'zj.pv.1';
+  try { const v = +localStorage.getItem(KEY); if (v > 0) S.visits = v; } catch (e) { /* ignore */ }
+  if (!navigator.onLine) return;
+  try {
+    const r = await fetch('/api/hit', { cache: 'no-store' });
+    if (!r.ok) return;
+    const d = await r.json();
+    if (typeof d.count === 'number' && d.count > 0) {
+      S.visits = d.count;
+      try { localStorage.setItem(KEY, String(d.count)); } catch (e) { /* ignore */ }
+      const el = $('#set-visits');
+      if (el) el.textContent = fmt.num(S.visits) + ' 次';
+    }
+  } catch (e) { /* 没有该接口就跳过 */ }
 }
 const LEGACY_IDENTITY = { seal: '纸', name: '纸间', sub: '本地小说阅读器', title: '' };
 const DEFAULTS = {
@@ -2243,7 +2274,7 @@ const S = {
   cfg: JSON.parse(JSON.stringify(DEFAULTS)),
   books: new Map(), dir: null, dirName: '', pendingDir: null, writable: false, source: null, files: null,
   srcs: [], srcSeq: 0, filesSaved: true, broken: 0,
-  query: '', scanning: false, indexing: false, readTimer: 0, cfgReady: false, modeSeen: null,
+  query: '', scanning: false, indexing: false, readTimer: 0, cfgReady: false, modeSeen: null, visits: 0,
   fs: { q: '', seq: 0, status: 'idle', running: false, done: 0, total: 0, hits: 0, skipped: 0, books: new Map(), expanded: new Set() },
 };
 const Store = {
@@ -2979,7 +3010,12 @@ function showSettings() {
     </div>
     <h4>键盘</h4>
     <div class="keys"><span><span class="kbd">/</span></span><div>聚焦搜索框</div><span><span class="kbd">Esc</span></span><div>清空搜索 / 关闭弹窗</div><span><span class="kbd">←</span> <span class="kbd">→</span></span><div>阅读时翻页（更多快捷键见阅读器「更多 → 快捷键」）</div></div>
-    <p class="set-foot">${esc(identName())} <a data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">${esc(verText())}</a> · 单文件、离线运行、不上传任何数据<br>开源项目（AGPL-3.0），源码与版本更新都在 <a href="https://github.com/bizihucom/zihu" target="_blank" rel="noopener noreferrer">github.com/bizihucom/zihu</a></p>`,
+    <h4>关于</h4>
+    <div class="set-list">
+      <div class="set-item">${ic('eye')}<div class="set-item-text"><b>访问次数</b><span>这个站点被打开的次数，不含任何阅读内容</span></div><b class="set-num" id="set-visits">${S.visits ? fmt.num(S.visits) + ' 次' : '—'}</b></div>
+      <div class="set-item">${ic('info')}<div class="set-item-text"><b>版本与许可</b><span>AGPL-3.0 开源，更新记录在 GitHub</span></div><a class="set-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">${esc(verText())}</a></div>
+    </div>
+    <p class="set-foot">${esc(identName())} · 单文件、离线运行。书和阅读进度只存在本机，不会上传。<br>页面加载会记一次匿名访问（百度统计），不涉及任何书籍内容。源码在 <a href="https://github.com/bizihucom/zihu" target="_blank" rel="noopener noreferrer">github.com/bizihucom/zihu</a></p>`,
     foot: `<button class="btn" data-act="close">完成</button>`,
   });
   $('#set-theme').value = sh.theme; $('#set-sort').value = sh.sort;
@@ -3902,7 +3938,7 @@ window.addEventListener('unhandledrejection', (e) => { if (!booted) bootFail(e.r
   if (MOBILE) $('#file-pick-files').removeAttribute('accept');
   syncPrimary();
   await loadConfig(); applySettings(); applyShelfTheme();   // 配置落地后重算一次：开头那次用的是内存默认值
-  applyVersion(); syncVersion();
+  applyVersion(); syncVersion(); fetchVisits();   // 计数不 await：慢一点不该拖住书架
   booted = true; window.__zjReady = true;   // 到这里界面已经可交互：关掉看门狗，之后的错误只提示、不再整页兜底
   const bootFallback = $('#boot-fallback'); if (bootFallback) bootFallback.hidden = true;
   const wrapEl = $('#wrap'); if (wrapEl) wrapEl.hidden = false;   // 看门狗若抢先显示过兜底页，这里收回
