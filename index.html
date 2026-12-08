@@ -1,4 +1,21 @@
 <!DOCTYPE html>
+<!--
+  纸湖 · 本地小说阅读器
+  Copyright (C) 2026 bizihucom
+
+  本程序是自由软件：你可以依据 GNU Affero 通用公共许可证（AGPL-3.0）
+  的条款重新分发和/或修改它，许可证由自由软件基金会发布，版本 3
+  或（由你选择）任何更新的版本。
+
+  本程序基于「有用」的目的分发，但不提供任何担保，甚至不包含适销性
+  或特定用途适用性的默示担保。详见 GNU Affero 通用公共许可证。
+
+  你应当已随本程序收到一份 AGPL-3.0 许可证副本；如果没有，见
+  <https://www.gnu.org/licenses/agpl-3.0.html>。
+
+  源码地址：https://github.com/bizihucom/zihu
+  SPDX-License-Identifier: AGPL-3.0-only
+-->
 <html lang="zh-CN" data-mode="light">
 <head>
 <meta charset="utf-8">
@@ -1460,10 +1477,10 @@ html { -webkit-text-size-adjust: 100%; }
   <div class="statrow" id="statrow" hidden><div class="stats" id="stats" aria-live="polite"></div></div>
   <main class="content" id="content"><div class="wrap" id="wrap"></div></main>
   <footer class="site-foot">
-    <span class="sf-lead">纸湖是开源项目，源码与版本更新在</span>
-    <span class="sf-lead-sm">开源项目 · 源码在</span>
+    <span class="sf-lead">纸湖是开源项目（AGPL-3.0），源码与版本更新在</span>
+    <span class="sf-lead-sm">AGPL-3.0 · 源码在</span>
     <a href="https://github.com/bizihucom/zihu" target="_blank" rel="noopener noreferrer">github.com/bizihucom/zihu</a>
-    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v1.1.5</a>
+    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v1.1.6</a>
   </footer>
 </div>
 
@@ -1732,7 +1749,7 @@ const IDENTITY_DEFAULTS = { seal: '纸', name: '纸湖', sub: '本地小说阅�
 /* ---------- 版本：跟随 GitHub 仓库的最新 tag ---------- */
 const REPO = 'bizihucom/zihu';
 const REPO_URL = 'https://github.com/' + REPO;
-const APP_VER = '1.1.5';   // 离线兜底；发新 tag 时同步这里的数字
+const APP_VER = '1.1.6';   // 离线兜底；发新 tag 时同步这里的数字
 let GH_TAG = '';
 const verText = () => GH_TAG || ('v' + APP_VER);
 const verHref = () => (GH_TAG ? `${REPO_URL}/releases/tag/${GH_TAG}` : `${REPO_URL}/releases`);
@@ -2489,7 +2506,7 @@ function showSettings() {
     </div>
     <h4>键盘</h4>
     <div class="keys"><span><span class="kbd">/</span></span><div>聚焦搜索框</div><span><span class="kbd">Esc</span></span><div>清空搜索 / 关闭弹窗</div><span><span class="kbd">←</span> <span class="kbd">→</span></span><div>阅读时翻页（更多快捷键见阅读器「更多 → 快捷键」）</div></div>
-    <p class="set-foot">${esc(identName())} <a data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">${esc(verText())}</a> · 单文件、离线运行、不上传任何数据<br>开源项目，源码与版本更新都在 <a href="https://github.com/bizihucom/zihu" target="_blank" rel="noopener noreferrer">github.com/bizihucom/zihu</a></p>`,
+    <p class="set-foot">${esc(identName())} <a data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">${esc(verText())}</a> · 单文件、离线运行、不上传任何数据<br>开源项目（AGPL-3.0），源码与版本更新都在 <a href="https://github.com/bizihucom/zihu" target="_blank" rel="noopener noreferrer">github.com/bizihucom/zihu</a></p>`,
     foot: `<button class="btn" data-act="close">完成</button>`,
   });
   $('#set-theme').value = sh.theme; $('#set-sort').value = sh.sort;
