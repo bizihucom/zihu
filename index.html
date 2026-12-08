@@ -1428,10 +1428,10 @@ html { -webkit-text-size-adjust: 100%; }
   .toolbar .t-tabs { flex: 0 1 auto; max-width: 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
   .toolbar .t-tabs::-webkit-scrollbar { display: none; }
   .toolbar .t-tab { flex: 0 0 auto; }
-  /* 统计：三列网格，格子内居中 */
+  /* 统计：三列一行，最后一行不满也居中 */
   .statrow { padding: 0 14px 12px; }
-  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 4px; }
-  .stat { align-items: center; padding: 4px 2px; }
+  .stats { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 4px; }
+  .stat { flex: 0 0 calc(33.333% - 3px); align-items: center; padding: 4px 2px; }
   .stat-num { font-size: 24px; }
   /* 书架 */
   .content { padding: 8px 14px calc(30px + env(safe-area-inset-bottom)); }
@@ -1972,7 +1972,7 @@ s.parentNode.insertBefore(hm, s);
     <span class="sf-lead">纸湖是开源项目（AGPL-3.0），源码与版本更新在</span>
     <span class="sf-lead-sm">AGPL-3.0 · 源码在</span>
     <a href="https://github.com/bizihucom/zihu" target="_blank" rel="noopener noreferrer">github.com/bizihucom/zihu</a>
-    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v1.7.4</a>
+    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v1.7.5</a>
   </footer>
 </div>
 
@@ -2265,7 +2265,7 @@ const IDENT_SHOW = { seal: '印章字', text: '名称与副标题', stats: '头�
 /* ---------- 版本：跟随 GitHub 仓库的最新 tag ---------- */
 const REPO = 'bizihucom/zihu';
 const REPO_URL = 'https://github.com/' + REPO;
-const APP_VER = '1.7.4';   // 离线兜底；发新 tag 时同步这里的数字
+const APP_VER = '1.7.5';   // 离线兜底；发新 tag 时同步这里的数字
 let GH_TAG = '';
 const verText = () => GH_TAG || ('v' + APP_VER);
 const verHref = () => (GH_TAG ? `${REPO_URL}/releases/tag/${GH_TAG}` : `${REPO_URL}/releases`);
@@ -2385,7 +2385,10 @@ function mergeCfg(saved) {
   let identity = { ...IDENTITY_DEFAULTS, ...(c.identity || {}) };
   // 旧版默认名是「纸间」：若四项都还是旧默认值，说明从未自定义过，直接升级为新默认「纸湖」
   if (c.identity && Object.entries(LEGACY_IDENTITY).every(([k, v]) => String(c.identity[k] || '').trim() === v)) identity = { ...IDENTITY_DEFAULTS };
-  return { ...DEFAULTS, ...c, app: DEFAULTS.app, identity, settings: { ...DEFAULTS.settings, ...(c.settings || {}) }, shelf: { ...DEFAULTS.shelf, ...(c.shelf || {}) }, books: c.books || {}, collections: Array.isArray(c.collections) ? c.collections : [] };
+  const shelf = { ...DEFAULTS.shelf, ...(c.shelf || {}) };
+  // 收藏从筛选项升级成独立模式：老配置里存着 filter:'fav' 的直接搬过去
+  if (shelf.filter === 'fav') { shelf.filter = 'all'; shelf.mode = 'fav'; }
+  return { ...DEFAULTS, ...c, app: DEFAULTS.app, identity, settings: { ...DEFAULTS.settings, ...(c.settings || {}) }, shelf, books: c.books || {}, collections: Array.isArray(c.collections) ? c.collections : [] };
 }
 async function loadConfig() { S.cfg = mergeCfg(await Store.load()); S.cfgReady = true; applyBrand(); }
 const bookCfg = (id) => (S.cfg.books[id] ||= { addedAt: Date.now() });
@@ -2664,6 +2667,7 @@ function statsBooks() {
     const r = colResult(c); if (!r.sig) return [];
     return [...S.books.values()].filter((b) => r.ids.has(b.id) && stateOk(b));
   }
+  if (mode === 'fav') return filteredBooks().filter((b) => (S.cfg.books[b.id] || {}).favorite);
   return filteredBooks();
 }
 function statsData(list) {
@@ -2682,7 +2686,6 @@ function statsData(list) {
   out.push({ key: 'reading', v: reading, unit: '本在读', filter: 'reading', title: '只看在读', render: num });
   out.push({ key: 'unread', v: unread, unit: '本未读', filter: 'unread', title: '只看未读', render: num });
   out.push({ key: 'done', v: done, unit: '本读完', filter: 'done', title: '只看读完', render: num });
-  out.push({ key: 'fav', v: fav, unit: '本收藏', filter: 'fav', title: '只看收藏', render: num });
   return out;
 }
 const statSeen = new Map();
@@ -2760,15 +2763,26 @@ function heroHTML() {
 function emptyHTML(h, p, acts = '') { return `<div class="empty">${ic('book')}<h3>${esc(h)}</h3><p>${esc(p)}</p>${acts ? `<div class="empty-acts">${acts}</div>` : ''}</div>`; }
 const skeletonHTML = `<div class="scan-line"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg><span class="t-shimmer" data-text="正在翻找书页…">正在翻找书页…</span></div><div class="skel-grid">${Array.from({ length: 12 }, () => '<div><div class="skel-cover skel-pulse"></div><div class="skel-line skel-pulse"></div><div class="skel-line w60 skel-pulse"></div><div class="skel-line w40 skel-pulse"></div></div>').join('')}</div>`;
 /* 书架模式：单本（平铺）/ 文件夹（按目录归堆）/ 合集（按条件归集） */
-const MODES = [['book', '单本'], ['folder', '文件夹'], ['collection', '合集']];
+const MODES = [['book', '单本'], ['folder', '文件夹'], ['collection', '合集'], ['fav', '收藏']];
 let viewTabs = null, modeTabs = null;
 function brokenBannerHTML() {
   if (!S.broken) return '';
   return `<div class="banner banner--warn">${ic('info')}<span>有 <b>${S.broken}</b> 本书找不到原始文件了，进度和书签都还在——重新导入同名 txt 就能接着读。</span><div class="spacer"></div><button class="btn btn--sm" data-act="pick-files">${ic('upload')} 重新导入</button></div>`;
 }
+let favShown = -1;
+/* 收藏胶囊上的数字：收藏数变了才写，顺便把选中态的 pill 对齐 */
+function syncFavCount() {
+  const el = $('#mode-tabs [data-val="fav"] .cnt'); if (!el) return;
+  const n = [...S.books.values()].filter((b) => (S.cfg.books[b.id] || {}).favorite).length;
+  if (n === favShown) return;
+  favShown = n;
+  el.textContent = n ? n : '';
+  if (S.cfg.shelf.mode === 'fav') requestAnimationFrame(() => modeTabs && modeTabs.snap());
+}
 function renderShelf() {
   const wrap = $('#wrap'); const sh = S.cfg.shelf;
   renderStats();
+  syncFavCount();
   $('#src-chip').hidden = !S.srcs.length;
   if (S.srcs.length) {
     const n = S.srcs.filter((s) => s.enabled).length;
@@ -2798,7 +2812,11 @@ function renderShelf() {
   if (last && !last.broken) html += resumeHTML(last);   // 常驻：不分模式、筛选与搜索
   if (mode === 'folder') html += folderViewHTML(list);
   else if (mode === 'collection') html += collectionViewHTML(list);
-  else {
+  else if (mode === 'fav') {
+    const favList = list.filter((b) => (S.cfg.books[b.id] || {}).favorite);
+    if (favList.length) html += sh.view === 'grid' ? `<div class="grid">${favList.map(cardHTML).join('')}</div>` : listHTML(favList);
+    else html += emptyHTML(S.query.trim() ? '收藏里没有符合条件的书' : '还没有收藏的书', '在书架上点书封右上角的爱心，书就会收到这里。');
+  } else {
     const fsHtml = fsHTML(true);
     // 先给「书名 / 作者」命中的书，全文检索结果排在其后
     if (list.length) html += sh.view === 'grid' ? `<div class="grid">${list.map(cardHTML).join('')}</div>` : listHTML(list);
@@ -3684,7 +3702,7 @@ function bindShelf() {
     try { await useFilesSource(files); } catch (err) { Toast.show('导入失败：' + (err.message || err.name), { icon: 'info' }); }
   });
   const sh0 = S.cfg.shelf;
-  $('#mode-tabs').innerHTML = `<span class="t-tabs-pill" aria-hidden="true"></span>` + MODES.map(([k, n]) => `<button class="t-tab" role="tab" data-val="${k}" aria-selected="${k === (sh0.mode || 'book')}">${n}</button>`).join('');
+  $('#mode-tabs').innerHTML = `<span class="t-tabs-pill" aria-hidden="true"></span>` + MODES.map(([k, n]) => `<button class="t-tab" role="tab" data-val="${k}" aria-selected="${k === (sh0.mode || 'book')}">${n}${k === 'fav' ? '<span class="cnt"></span>' : ''}</button>`).join('');
   modeTabs = initTabs($('#mode-tabs'), (v) => { S.cfg.shelf.mode = v; S.cwd = ''; S.colId = null; Store.schedule(); renderShelf(); });
   // 筛选改成点统计块：本藏书=全部，在读/未读/读完/收藏各一格
   $('#stats').addEventListener('click', (e) => {
