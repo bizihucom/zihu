@@ -2064,7 +2064,7 @@ s.parentNode.insertBefore(hm, s);
     <span class="sf-lead">纸湖是开源项目（AGPL-3.0），源码与版本更新在</span>
     <span class="sf-lead-sm">AGPL-3.0 · 源码在</span>
     <a href="https://github.com/bizihucom/zihu" target="_blank" rel="noopener noreferrer">github.com/bizihucom/zihu</a>
-    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v1.8.9</a>
+    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v1.9.0</a>
   </footer>
 </div>
 
@@ -2493,7 +2493,7 @@ const IDENT_SHOW = { seal: '印章字', text: '名称与副标题', stats: '头�
 /* ---------- 版本：跟随 GitHub 仓库的最新 tag ---------- */
 const REPO = 'bizihucom/zihu';
 const REPO_URL = 'https://github.com/' + REPO;
-const APP_VER = '1.8.9';   // 离线兜底；发新 tag 时同步这里的数字
+const APP_VER = '1.9.0';   // 离线兜底；发新 tag 时同步这里的数字
 let GH_TAG = '';
 const verText = () => GH_TAG || ('v' + APP_VER);
 const verHref = () => (GH_TAG ? `${REPO_URL}/releases/tag/${GH_TAG}` : `${REPO_URL}/releases`);
@@ -2605,6 +2605,9 @@ const Store = {
     } catch (e) { return null; }
   },
   schedule() { this.dirty = true; clearTimeout(this.timer); this.timer = setTimeout(() => this.flush(), 700); },
+  // 切换标签/视图这类「刷新后必须保持」的状态：不走 700ms 防抖，立刻落盘。
+  // 防抖窗口里刷新页面时，beforeunload 的异步写文件会被卸载掐断，状态就丢了。
+  saveNow() { this.dirty = true; clearTimeout(this.timer); return this.flush(); },
   async flush() {
     if (!this.dirty) return; const json = JSON.stringify(S.cfg, null, 2);
     if (S.dir && S.source === 'fs' && S.writable) {
@@ -3452,8 +3455,9 @@ function openCollectionDialog(id) {
     if (!nc.name) nc.name = autoColName(nc);
     if (cur) { Object.assign(cur, nc); colCache.delete(cur.id); }
     else { nc.id = 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 4); nc.at = Date.now(); (S.cfg.collections ||= []).push(nc); }
-    Store.schedule(); Modal.close(); S.cfg.shelf.mode = 'collection'; S.colId = null;
+    Modal.close(); S.cfg.shelf.mode = 'collection'; S.colId = null;
     modeTabs && modeTabs.set('collection', false);
+    Store.saveNow();
     renderShelf();
     Toast.show(cur ? '合集已更新' : `已创建合集「${nc.name}」`);
   };
@@ -3967,11 +3971,11 @@ function showSettings() {
     applyShelfTheme({ skinPicked: true }); Store.schedule();
   }));
   $('#set-theme').onchange = (e) => { sh.theme = e.target.value; Store.schedule(); applyShelfTheme(); };
-  $('#set-sort').onchange = (e) => { sh.sort = e.target.value; Store.schedule(); renderShelf(); };
+  $('#set-sort').onchange = (e) => { sh.sort = e.target.value; Store.saveNow(); renderShelf(); };
   $('#set-per').onchange = (e) => {
     const n = parseInt(e.target.value, 10);
     sh.perPage = Math.min(2000, Math.max(10, Number.isFinite(n) && n > 0 ? n : 200));
-    e.target.value = sh.perPage; Store.schedule(); S.pageKey = ''; renderShelf();
+    e.target.value = sh.perPage; Store.saveNow(); S.pageKey = ''; renderShelf();
   };
   const act = (name, fn) => $$(`[data-act="${name}"]`, $('#modal')).forEach((x) => (x.onclick = fn));
   act('pick', () => { Modal.close(); pickFolder(); });
@@ -4142,7 +4146,7 @@ function sortMenu() {
   showMenu($('#btn-sort'), [
     { heading: '排序方式' },
     { label: '最近阅读', v: 'recent', checked: sh.sort === 'recent' }, { label: '书名', v: 'title', checked: sh.sort === 'title' }, { label: '阅读进度', v: 'progress', checked: sh.sort === 'progress' }, { label: '文件大小', v: 'size', checked: sh.sort === 'size' }, { label: '加入时间', v: 'added', checked: sh.sort === 'added' },
-  ].map((it) => ({ ...it, onClick: () => { sh.sort = it.v; Store.schedule(); renderShelf(); } })));
+  ].map((it) => ({ ...it, onClick: () => { sh.sort = it.v; Store.saveNow(); renderShelf(); } })));
 }
 
 function bindShelf() {
@@ -4247,18 +4251,18 @@ function bindShelf() {
   });
   const sh0 = S.cfg.shelf;
   $('#mode-tabs').innerHTML = `<span class="t-tabs-pill" aria-hidden="true"></span>` + MODES.map(([k, n]) => `<button class="t-tab" role="tab" data-val="${k}" aria-selected="${k === (sh0.mode || 'book')}">${n}${k === 'fav' || k === 'bookmark' ? '<span class="cnt"></span>' : ''}</button>`).join('');
-  modeTabs = initTabs($('#mode-tabs'), (v) => { S.cfg.shelf.mode = v; S.cwd = ''; S.colId = null; Store.schedule(); renderShelf(); });
+  modeTabs = initTabs($('#mode-tabs'), (v) => { S.cfg.shelf.mode = v; S.cwd = ''; S.colId = null; Store.saveNow(); renderShelf(); });
   // 筛选改成点统计块：本藏书=全部，在读/未读/读完/收藏各一格
   $('#stats').addEventListener('click', (e) => {
     const el = e.target.closest('.stat[data-filter]'); if (!el) return;
-    S.cfg.shelf.filter = el.dataset.filter; Store.schedule(); renderShelf();
+    S.cfg.shelf.filter = el.dataset.filter; Store.saveNow(); renderShelf();
   });
   $('#stats').addEventListener('keydown', (e) => {
     if (e.key !== 'Enter' && e.key !== ' ') return;
     const el = e.target.closest('.stat[data-filter]'); if (!el) return;
     e.preventDefault(); el.click();
   });
-  viewTabs = initTabs($('#view-tabs'), (v) => { S.cfg.shelf.view = v; Store.schedule(); renderShelf(); });
+  viewTabs = initTabs($('#view-tabs'), (v) => { S.cfg.shelf.view = v; Store.saveNow(); renderShelf(); });
   viewTabs.set(S.cfg.shelf.view, false, false);
   systemDark.addEventListener('change', () => { if (S.cfg.shelf.theme === 'auto') applyShelfTheme(); });
   window.addEventListener('resize', () => { viewTabs && viewTabs.snap(); });
