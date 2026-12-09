@@ -2050,7 +2050,7 @@ s.parentNode.insertBefore(hm, s);
     <span class="sf-lead">纸湖是开源项目（AGPL-3.0），源码与版本更新在</span>
     <span class="sf-lead-sm">AGPL-3.0 · 源码在</span>
     <a href="https://github.com/bizihucom/zihu" target="_blank" rel="noopener noreferrer">github.com/bizihucom/zihu</a>
-    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v1.8.1</a>
+    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v1.8.2</a>
   </footer>
 </div>
 
@@ -2479,7 +2479,7 @@ const IDENT_SHOW = { seal: '印章字', text: '名称与副标题', stats: '头�
 /* ---------- 版本：跟随 GitHub 仓库的最新 tag ---------- */
 const REPO = 'bizihucom/zihu';
 const REPO_URL = 'https://github.com/' + REPO;
-const APP_VER = '1.8.1';   // 离线兜底；发新 tag 时同步这里的数字
+const APP_VER = '1.8.2';   // 离线兜底；发新 tag 时同步这里的数字
 let GH_TAG = '';
 const verText = () => GH_TAG || ('v' + APP_VER);
 const verHref = () => (GH_TAG ? `${REPO_URL}/releases/tag/${GH_TAG}` : `${REPO_URL}/releases`);
@@ -2573,7 +2573,7 @@ const S = {
   cfg: JSON.parse(JSON.stringify(DEFAULTS)),
   books: new Map(), dir: null, dirName: '', pendingDir: null, writable: false, source: null, files: null,
   srcs: [], srcSeq: 0, filesSaved: true, broken: 0,
-  query: '', scanning: false, indexing: false, readTimer: 0, cfgReady: false, modeSeen: null, visits: 0,
+  query: '', scanning: false, indexing: false, readTimer: 0, cfgReady: false, modeSeen: null, visits: 0, snapAt: 0,
   cwd: '', colId: null,
   fs: { q: '', seq: 0, status: 'idle', running: false, done: 0, total: 0, hits: 0, skipped: 0, books: new Map(), expanded: new Set() },
 };
@@ -2581,7 +2581,11 @@ const Store = {
   timer: 0, dirty: false,
   async load() {
     try {
-      if (S.dir && S.source === 'fs') { const f = await (await S.dir.getFileHandle(CONFIG_NAME)).getFile(); return JSON.parse(await f.text()); }
+      if (S.dir && S.source === 'fs') {
+        // 只读来源、或文件夹里还没有配置文件：退回浏览器里那份，不然读不到配置会当新人处理
+        try { const f = await (await S.dir.getFileHandle(CONFIG_NAME)).getFile(); return JSON.parse(await f.text()); }
+        catch (e) { if (e instanceof SyntaxError) return null; }
+      }
       const t = localStorage.getItem(LS_KEY); return t ? JSON.parse(t) : null;
     } catch (e) { return null; }
   },
@@ -2614,6 +2618,33 @@ const cleanTitle = (name) => name.replace(/\.txt$/i, '').replace(/[（(]\s*\d+\s
 /* ===================== 书库：解码 / 分章 ===================== */
 const HEAD_RE = /^[ \t\u3000]{0,4}(?:第[ \t]*[0-9０-９零一二三四五六七八九十百千万两〇○]+[ \t]*[章回卷集部篇节话]|Chapter[ \t]+\d+|CHAPTER[ \t]+[IVXLC\d]+|Vol(?:ume)?\.?[ \t]+\d+|序章|序言|楔子|前言|引子|尾声|后记|终章|番外篇?|附录|编外)[^\n]{0,40}$/gm;
 const AUTHOR_RE = /(?:作\s*者|著\s*者|原\s*著|作者名)\s*[:：\]】\[【(（]?\s*([^\s，。、:：<>《》\]\[【】)（,;；/\\]{1,20})/;
+/* 快照里恢复出来的书没有文件句柄：按 id 里的相对路径，从来源目录现走一次。
+   顺带处理「刷新后目录权限变成待确认」的情况——点击本身就是用户手势，可以当场要权限。 */
+async function resolveBookHandle(b) {
+  let best = null;
+  for (const s of S.srcs) {
+    if (s.kind !== 'dir' || !s.handle) continue;
+    const p = s.prefix || '';
+    if (!b.id.startsWith(p)) continue;
+    if (!best || p.length > (best.prefix || '').length) best = s;
+  }
+  if (!best) return null;
+  if (best.needsAuth) {
+    let p = 'denied';
+    try { p = await best.handle.requestPermission({ mode: 'read' }); } catch (e) { return null; }
+    if (p !== 'granted') return null;
+    best.needsAuth = false; S.pendingDir = null; syncPrimary(); saveSrcs();
+    renderShelf();
+  }
+  const segs = b.id.slice((best.prefix || '').length).split('/').filter(Boolean);
+  if (!segs.length) return null;
+  try {
+    let dir = best.handle;
+    for (let i = 0; i < segs.length - 1; i++) dir = await dir.getDirectoryHandle(segs[i]);
+    b.handle = await dir.getFileHandle(segs[segs.length - 1]);
+    return b.handle;
+  } catch (e) { return null; }
+}
 const Lib = {
   cache: new Map(),
   async scanDir(dir, base = '') {
@@ -2653,7 +2684,13 @@ const Lib = {
     }
     return chs;
   },
-  async getFile(b) { return b.handle ? b.handle.getFile() : b.file; },
+  async getFile(b) {
+    if (b.handle) return b.handle.getFile();
+    if (b.file) return b.file;
+    const h = await resolveBookHandle(b);
+    if (!h) throw new Error('找不到文件');
+    return h.getFile();
+  },
   async getContent(b) {
     let c = this.cache.get(b.id); if (c) { this.cache.delete(b.id); this.cache.set(b.id, c); return c; }
     const { text, enc } = await this.decode(await this.getFile(b));
@@ -3028,6 +3065,17 @@ function brokenBannerHTML() {
   if (!S.broken) return '';
   return `<div class="banner banner--warn">${ic('info')}<span>有 <b>${S.broken}</b> 本书找不到原始文件了，进度和书签都还在——重新导入同名 txt 就能接着读。</span><div class="spacer"></div><button class="btn btn--sm" data-act="pick-files">${ic('upload')} 重新导入</button></div>`;
 }
+/* 还有书没建过索引（章节数、字数还空着）：问一句再建，别在刷新时自己跑起来 */
+function needIndexCount() {
+  let n = 0;
+  for (const b of S.books.values()) { if (b.broken) continue; const c = S.cfg.books[b.id]; if (!c || !c.meta) n++; }
+  return n;
+}
+function indexBannerHTML() {
+  if (S.indexing) return '';
+  const n = needIndexCount(); if (!n) return '';
+  return `<div class="banner banner--warn">${ic('info')}<span>有 <b>${n}</b> 本还没建索引，章节数和字数暂缺。</span><div class="spacer"></div><button class="btn btn--sm" data-act="index-now">${ic('refresh')} 建立索引</button></div>`;
+}
 let favShown = -1, bmShown = -1;
 /* 收藏 / 书签胶囊上的数字：数变了才写，选中态顺便把 pill 对齐 */
 function syncTabCounts() {
@@ -3079,6 +3127,7 @@ function renderShelf() {
   html += idxBarHTML();
   if (mode === 'book' && S.pendingDir) html += `<div class="banner">${ic('info')}<span>上次打开的「<b>${esc(S.pendingDir.name)}</b>」需要重新授权才能访问。</span><div class="spacer"></div><button class="btn btn--sm" data-act="reauth">${ic('folder-open')} 继续使用</button></div>`;
   html += brokenBannerHTML();
+  html += indexBannerHTML();
   if (last && !last.broken) html += resumeHTML(last);   // 常驻：不分模式、筛选与搜索
   if (mode === 'folder') html += folderViewHTML(list);
   else if (mode === 'collection') html += collectionViewHTML(list);
@@ -3395,6 +3444,7 @@ async function scan() {
   S.books = books; S.scanning = false;
   S.broken = [...books.values()].filter((b) => b.broken).length;
   if (S.cfg.lastBook && !books.has(S.cfg.lastBook)) S.cfg.lastBook = null;
+  saveSnap(books);
   renderShelf(); Store.schedule();
   indexAll();
 }
@@ -3434,11 +3484,59 @@ async function indexAll() {
     S.indexing = false; idxStat.total = 0;
     const bar = $('#idx-bar'); if (bar) bar.remove();
     statSeen.clear(); renderStats();
+    // 索引条旁边那条「有 N 本还没建索引」：建完了就撤掉，没建完就改数字（不整页重绘，免得书架跳一下）
+    const ib = $('[data-act="index-now"]');
+    if (ib) {
+      const n = needIndexCount();
+      if (!n) ib.closest('.banner').remove();
+      else { const b = $('b', ib.closest('.banner')); if (b) b.textContent = n; }
+    }
   }
 }
 /* ---------- 书架来源：可添加多个，勾选决定是否启用 ---------- */
 const SRC_KEY = 'zhijian.srcs.v1';
 const FILES_KEY = 'zhijian.filesrcs.v1';   // 文件来源（File 对象）单独存一份
+/* ---------- 书架清单快照 ---------- */
+/* 刷新页面不再把目录走一遍：大书库要等几秒，看着更像「又在建索引」。
+   上次扫描的结果留一份在这里，开机照单画书架；只有「重新扫描」、增删来源、
+   重新授权这类动作才真的读目录。目录里的新 txt 也就不会自己冒出来——这是刻意的。 */
+const SNAP_KEY = 'zhijian.shelf.snap.v1';
+const dirSigOf = () => S.srcs.filter((s) => s.kind === 'dir').map((s) => `${s.id}|${s.prefix || ''}|${s.enabled ? 1 : 0}`).sort().join(',');
+function saveSnap(books) {
+  const recs = [];
+  for (const b of books.values()) {
+    if (b.file) continue;   // 文件来源的清单本来就在 FILES_KEY 里，用不着扫
+    recs.push({ id: b.id, name: b.name, size: b.size || 0, mtime: b.mtime || 0, broken: b.broken ? 1 : 0 });
+  }
+  S.snapAt = Date.now();
+  idb.set(SNAP_KEY, { v: 1, at: S.snapAt, sig: dirSigOf(), books: recs });
+}
+/* 文件来源：File 对象自带名字和大小，直接从来源拼书架，不用碰硬盘 */
+function filesSourceBooks() {
+  const books = new Map();
+  for (const s of activeSrcs()) {
+    if (s.kind !== 'files' || !s.files) continue;
+    for (const f of s.files) {
+      const id = s.prefix + 'file:' + f.name;
+      books.set(id, { id, name: f.name, title: cleanTitle(f.name), size: f.file ? f.file.size : 0, mtime: f.file ? f.file.lastModified : 0, handle: null, file: f.file, src: id.includes('/') ? id.split('/')[0] : '' });
+    }
+  }
+  return books;
+}
+/* 按快照还原书架；来源换过了（或从来没扫过）就返回 false，交给 scan() 真读一次 */
+function restoreSnap(snap) {
+  if (!snap || snap.v !== 1 || snap.sig !== dirSigOf() || !Array.isArray(snap.books)) return false;
+  const books = filesSourceBooks();
+  for (const r of snap.books) {
+    if (!r || !r.id) continue;
+    books.set(r.id, { id: r.id, name: r.name, title: cleanTitle(r.name), size: r.size || 0, mtime: r.mtime || 0, handle: null, file: null, broken: !!r.broken, src: r.id.includes('/') ? r.id.split('/')[0] : '' });
+  }
+  if (!books.size) return false;
+  S.books = books;
+  S.broken = [...books.values()].filter((b) => b.broken).length;
+  S.snapAt = snap.at || 0;
+  return true;
+}
 function newSrcId() { return 's' + (++S.srcSeq) + '-' + Math.random().toString(36).slice(2, 5); }
 /* 第一个目录来源拿到空前缀，保持旧书籍 id 不变（老进度不丢）；后来的一律用「文件夹名/」前缀避免重名冲突 */
 function allocPrefix(name) {
@@ -3627,7 +3725,7 @@ function bookMenu(b, anchor) {
     { label: '从头开始读', icon: 'rotate', onClick: () => { const cc = bookCfg(b.id); cc.progress = null; cc.percent = 0; cc.finished = false; Store.schedule(); Reader.open(b, { c: 0, o: 0 }); } },
     '-',
     { label: '清除本书进度', icon: 'trash', danger: true, onClick: () => { delete S.cfg.books[b.id]; S.cfg.lastBook === b.id && (S.cfg.lastBook = null); Store.schedule(); renderShelf(); Toast.show('已清除「' + b.title + '」的进度'); } },
-    ...(!b.handle && S.srcs.some((s) => s.kind === 'files') ? [{ label: '移出书架', icon: 'x', danger: true, onClick: () => { for (const s of S.srcs) if (s.kind === 'files' && s.files) { s.files = s.files.filter((f) => s.prefix + 'file:' + f.name !== b.id); s.name = (MOBILE ? '导入的 ' : '拖入的 ') + s.files.length + ' 个文件'; } syncPrimary(); saveSrcs(); delete S.cfg.books[b.id]; Store.schedule(); scan(); } }] : []),
+    ...(b.file && S.srcs.some((s) => s.kind === 'files') ? [{ label: '移出书架', icon: 'x', danger: true, onClick: () => { for (const s of S.srcs) if (s.kind === 'files' && s.files) { s.files = s.files.filter((f) => s.prefix + 'file:' + f.name !== b.id); s.name = (MOBILE ? '导入的 ' : '拖入的 ') + s.files.length + ' 个文件'; } syncPrimary(); saveSrcs(); delete S.cfg.books[b.id]; Store.schedule(); scan(); } }] : []),
   ]);
 }
 function showDetail(b) {
@@ -3685,6 +3783,7 @@ function showSettings() {
       <button class="btn btn--sm btn--ghost" data-act="rescan">${ic('refresh')} 重新扫描</button>
     </div>
     <p class="src-hint">勾选的来源才会出现在书架上；取消勾选只是暂时不看，不会动硬盘里的文件。</p>
+    ${S.srcs.some((s) => s.kind === 'dir') ? `<p class="src-hint">上次扫描：${S.snapAt ? fmt.rel(S.snapAt) : '还没扫过'} · ${[...S.books.values()].filter((b) => !b.file).length} 本。刷新页面不重扫文件夹，新放进去的 txt 点一次「重新扫描」。</p>` : ''}
     <h4>外观与排序</h4>
     <div class="set-list">
       <div class="set-item set-item--seg">${ic('monitor')}<div class="set-item-text"><b>界面风格</b><span>阅读器里的纸色不受影响</span></div>
@@ -3895,7 +3994,7 @@ function sortMenu() {
 function bindShelf() {
   const wrap = $('#wrap');
   wrap.addEventListener('click', (e) => {
-    const act = e.target.closest('[data-act]'); if (act) { const a = act.dataset.act; try { if (a === 'pick') pickFolder(); else if (a === 'pick-files') pickFiles(); else if (a === 'pick-ro') pickReadOnly(); else if (a === 'rescan') scan(); else if (a === 'reauth') reauth(); else if (a === 'demo') loadDemo(act); } catch (err) { Toast.show('操作失败：' + (err.message || err.name), { icon: 'info' }); } return; }
+    const act = e.target.closest('[data-act]'); if (act) { const a = act.dataset.act; try { if (a === 'pick') pickFolder(); else if (a === 'pick-files') pickFiles(); else if (a === 'pick-ro') pickReadOnly(); else if (a === 'rescan') scan(); else if (a === 'index-now') indexAll(); else if (a === 'reauth') reauth(); else if (a === 'demo') loadDemo(act); } catch (err) { Toast.show('操作失败：' + (err.message || err.name), { icon: 'info' }); } return; }
     const folder = e.target.closest('[data-folder]'); if (folder) { S.cwd = folder.dataset.folder; renderShelf(); return; }
     const crumb = e.target.closest('[data-crumb]'); if (crumb) { S.cwd = crumb.dataset.crumb || ''; renderShelf(); return; }
     if (e.target.closest('[data-new-collection]')) { openCollectionDialog(null); return; }
@@ -4099,7 +4198,12 @@ const Reader = {
     const resumeTTS = R.tts.active;
     R.hideSel(); R.stopTTS(); R.clearHit(); R.page = 0; R.offset = 0;
     let data;
-    try { data = await Lib.getContent(R.book); } catch (e) { flow.innerHTML = '<div class="rd-loading">读取失败：文件可能已被移动或删除</div>'; return; }
+    try { data = await Lib.getContent(R.book); } catch (e) {
+      // 刷新后不再自动扫目录，所以「文件被挪走 / 改了名」会在这里才露出来：给一条出路
+      flow.innerHTML = `<div class="rd-loading"><div>读取失败：文件可能已被移动或删除<div style="margin-top:14px"><button class="btn btn--sm" id="rd-rescan">${ic('refresh')} 重新扫描书架</button></div></div></div>`;
+      const btn = $('#rd-rescan'); if (btn) btn.onclick = () => { R.close(); setTimeout(() => scan(), 180); };
+      return;
+    }
     if (seq !== R.loadSeq) return;
     const chs = data.chapters; ci = clamp(ci, 0, chs.length - 1);
     const ch = chs[ci]; const body = data.text.slice(ch.start, ch.end);
@@ -4740,9 +4844,12 @@ window.addEventListener('unhandledrejection', (e) => { if (!booted) bootFail(e.r
   const bootFallback = $('#boot-fallback'); if (bootFallback) bootFallback.hidden = true;
   const wrapEl = $('#wrap'); if (wrapEl) wrapEl.hidden = false;   // 看门狗若抢先显示过兜底页，这里收回
   $('#search-input').value = ''; S.query = '';
-  if (S.srcs.length) await scan(); else renderShelf();
+  // 刷新时先照上次的清单画书架（不读目录、不重建索引）；只有清单对不上来源时才真扫一次
+  if (!S.srcs.length) renderShelf();
+  else if (restoreSnap(await idb.get(SNAP_KEY))) renderShelf();
+  else await scan();
   // 调试/自动化入口：window.Zhijian
-  window.Zhijian = { S, Lib, Reader, scan, useFilesSource, openDirectory, addDirSource, addFilesSource, loadDemo, saveSrcs, syncPrimary, applyShelfTheme, reset: resetApp };
+  window.Zhijian = { S, Lib, Reader, scan, renderShelf, indexAll, useFilesSource, openDirectory, addDirSource, addFilesSource, loadDemo, saveSrcs, syncPrimary, applyShelfTheme, reset: resetApp };
  } catch (e) {
   if (booted) { console.warn('[纸湖]', e); Toast.show('启动未完成：' + (e.message || e.name || '未知错误'), { icon: 'info' }); }
   else bootFail(e);
