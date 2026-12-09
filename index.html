@@ -805,7 +805,9 @@ html.no-seal.no-text .brand { display: none; }
 .fs-foot { padding: 2px 18px 12px; font-size: 11px; color: var(--muted); letter-spacing: .02em; }
 
 .content { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 12px 28px 32px; position: relative; scrollbar-gutter: stable; display: flex; flex-direction: column; }
-.wrap { max-width: 1240px; width: 100%; margin: 0 auto; flex: 1 0 auto; display: flex; flex-direction: column; }
+.wrap { width: 100%; margin: 0 auto; flex: 1 0 auto; display: flex; flex-direction: column; }
+/* 宫格铺满整屏（大屏一行放更多书）；文字密集的块仍按 1240 居中，免得一行太长 */
+.crumbs, .banner, .list, .row-head, .resume, .bmk-list, .col-lead, .pager, .detail, .empty { max-width: 1240px; margin-inline: auto; }
 
 /* 继续阅读 */
 .resume {
@@ -2064,7 +2066,7 @@ s.parentNode.insertBefore(hm, s);
     <span class="sf-lead">纸湖是开源项目（AGPL-3.0），源码与版本更新在</span>
     <span class="sf-lead-sm">AGPL-3.0 · 源码在</span>
     <a href="https://github.com/bizihucom/zihu" target="_blank" rel="noopener noreferrer">github.com/bizihucom/zihu</a>
-    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v1.9.0</a>
+    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v1.9.1</a>
   </footer>
 </div>
 
@@ -2493,7 +2495,7 @@ const IDENT_SHOW = { seal: '印章字', text: '名称与副标题', stats: '头�
 /* ---------- 版本：跟随 GitHub 仓库的最新 tag ---------- */
 const REPO = 'bizihucom/zihu';
 const REPO_URL = 'https://github.com/' + REPO;
-const APP_VER = '1.9.0';   // 离线兜底；发新 tag 时同步这里的数字
+const APP_VER = '1.9.1';   // 离线兜底；发新 tag 时同步这里的数字
 let GH_TAG = '';
 const verText = () => GH_TAG || ('v' + APP_VER);
 const verHref = () => (GH_TAG ? `${REPO_URL}/releases/tag/${GH_TAG}` : `${REPO_URL}/releases`);
@@ -2547,7 +2549,7 @@ const LEGACY_IDENTITY = { seal: '纸', name: '纸间', sub: '本地小说阅读�
 const DEFAULTS = {
   version: 1, app: '纸湖', identity: { ...IDENTITY_DEFAULTS },
   settings: { theme: 'paper', font: 'serif', size: 18, lh: 1.9, ls: 0, pp: 0.9, margin: 2, mode: 'page', anim: 'slide', ttsRate: 1, autoSec: 8, wheel: true, tapZone: true, autoTheme: true },
-  shelf: { view: 'grid', sort: 'recent', filter: 'all', theme: 'auto', skin: 'paper', mode: 'book', perPage: 200 },
+  shelf: { view: 'grid', sort: 'recent', filter: 'all', theme: 'auto', skin: 'paper', mode: 'book', perPage: 200, titleStrip: '【】「」《》' },
   collections: [],
   lastBook: null,
   books: {},
@@ -2631,7 +2633,20 @@ const bookCfg = (id) => (S.cfg.books[id] ||= { addedAt: Date.now() });
 function bookPct(b) { const c = S.cfg.books[b.id]; return c ? (c.finished ? 1 : c.percent || 0) : 0; }
 function bookState(b) { const c = S.cfg.books[b.id]; if (!c || (!c.progress && !c.percent && !c.finished)) return 'unread'; return bookPct(b) >= 0.98 ? 'done' : 'reading'; }
 const hashIdx = (str, n) => { let h = 2166136261; for (let i = 0; i < str.length; i++) h = (h ^ str.charCodeAt(i)) * 16777619 >>> 0; return (h % n) + 1; };
-const cleanTitle = (name) => name.replace(/\.txt$/i, '').replace(/[（(]\s*\d+\s*[)）]$/, '').replace(/[_\-—\s]*(最新章节|未删减|精校|精排版|全文|完结|完整版|txt|TXT).*$/, '').trim() || '未命名';
+// 「精校/完结」这类尾巴只清末尾那一截，不能从中间一直删到行尾——
+// 否则「【精校版】雪中悍刀行」会被砍成「【」。
+const cleanTitle = (name) => name.replace(/\.txt$/i, '').replace(/[（(]\s*\d+\s*[)）]$/, '').replace(/[_\-—\s]*(?:最新章节|未删减|精校版?|精排版|全文|完结|完整版|TXT?)(?:[_\-—\s][^\n]*)?$/i, '').trim() || '未命名';
+/* 书名显示过滤：把设置里填的字符从书名中去掉（默认去掉【】「」《》这层框）。
+   只影响显示，不动存下来的书名——搜索、合集匹配、去重仍按原名走。 */
+function dispTitle(title) {
+  const s = title == null ? '' : String(title);
+  const chars = (S.cfg && S.cfg.shelf && S.cfg.shelf.titleStrip) || '';
+  if (!chars) return s;
+  let out = '';
+  for (const ch of s) if (!chars.includes(ch)) out += ch;
+  out = out.replace(/\s{2,}/g, ' ').trim();
+  return out || s;
+}
 
 /* ===================== 书库：解码 / 分章 ===================== */
 const HEAD_RE = /^[ \t\u3000]{0,4}【?(?:第[ \t]*[0-9０-９零一二三四五六七八九十百千万两〇○]+[ \t]*[章回卷集部篇节话]|Chapter[ \t]+\d+|CHAPTER[ \t]+[IVXLC\d]+|Vol(?:ume)?\.?[ \t]+\d+|序章|序言|楔子|前言|引子|尾声|后记|终章|番外篇?|附录|编外)[^\n]{0,40}】?$/gm;
@@ -2908,16 +2923,17 @@ function coverHTML(b, cls = '') {
   const st = bookState(b), pct = bookPct(b), c = S.cfg.books[b.id] || {};
   const tag = b.broken ? '<span class="cover-tag cover-tag--warn">待重导</span>' : st === 'done' ? '<span class="cover-tag cover-tag--done">读完</span>' : st === 'reading' ? `<span class="cover-tag">${Math.round(pct * 100)}%</span>` : '';
   const author = c.meta && c.meta.author ? esc(c.meta.author) : '';
-  return `<div class="cover ${cls}" style="--c:var(--c${hashIdx(b.title, 8)});--ang:${[150, 165, 180, 195][hashIdx(b.title + 'x', 4) - 1]}deg" aria-hidden="true"><span class="cover-ghost">${esc(b.title[0] || '书')}</span><span class="cover-title">${esc(b.title)}</span>${author ? `<span class="cover-author">${author}</span>` : ''}${tag}</div>`;
+  const t = dispTitle(b.title);
+  return `<div class="cover ${cls}" style="--c:var(--c${hashIdx(b.title, 8)});--ang:${[150, 165, 180, 195][hashIdx(b.title + 'x', 4) - 1]}deg" aria-hidden="true"><span class="cover-ghost">${esc(t[0] || '书')}</span><span class="cover-title">${esc(t)}</span>${author ? `<span class="cover-author">${author}</span>` : ''}${tag}</div>`;
 }
 function cardHTML(b, i) {
   const pct = bookPct(b), c = S.cfg.books[b.id] || {};
-  return `<article class="book${b.broken ? ' is-broken' : ''}" data-id="${esc(b.id)}" tabindex="0" role="button" aria-label="${esc(b.title)}" style="--i:${Math.min(i, 14)}">
+  return `<article class="book${b.broken ? ' is-broken' : ''}" data-id="${esc(b.id)}" tabindex="0" role="button" aria-label="${esc(dispTitle(b.title))}" style="--i:${Math.min(i, 14)}">
     <div class="book-cover t-tilt"><div class="t-tilt-card">${coverHTML(b)}<div class="t-tilt-glare"></div>
       <button class="book-fav t-like" data-liked="${!!c.favorite}" aria-label="收藏"><span class="t-like-icon"><svg class="ic t-like-heart" aria-hidden="true"><use href="#i-heart"/></svg></span><span class="t-like-particles"></span></button>
       <button class="book-more" aria-label="更多操作"><svg class="ic" aria-hidden="true"><use href="#i-more"/></svg></button>
     </div></div>
-    <h3 class="book-title">${esc(b.title)}</h3>
+    <h3 class="book-title">${esc(dispTitle(b.title))}</h3>
     <div class="book-meta">${bookMetaText(b)}</div>
     <div class="book-bar" aria-hidden="true"><i style="width:${(pct * 100).toFixed(1)}%"></i></div>
   </article>`;
@@ -2925,8 +2941,8 @@ function cardHTML(b, i) {
 function rowHTML(b, i) {
   const pct = bookPct(b), st = bookState(b), c = S.cfg.books[b.id] || {};
   return `<div class="row${b.broken ? ' is-broken' : ''}" data-id="${esc(b.id)}" tabindex="0" role="button" style="--i:${Math.min(i, 20)}">
-      <div class="row-cover" style="--c:var(--c${hashIdx(b.title, 8)})">${esc(b.title[0] || '书')}</div>
-      <div style="min-width:0"><div class="row-title">${esc(b.title)}</div><div class="row-sub">${c.meta && c.meta.author ? esc(c.meta.author) + ' · ' : ''}${bookMetaText(b)}</div></div>
+      <div class="row-cover" style="--c:var(--c${hashIdx(b.title, 8)})">${esc((dispTitle(b.title)[0]) || '书')}</div>
+      <div style="min-width:0"><div class="row-title">${esc(dispTitle(b.title))}</div><div class="row-sub">${c.meta && c.meta.author ? esc(c.meta.author) + ' · ' : ''}${bookMetaText(b)}</div></div>
       <div class="row-prog"><div class="bar"><i style="width:${(pct * 100).toFixed(1)}%"></i></div><span>${st === 'unread' ? '未读' : st === 'done' ? '读完' : Math.round(pct * 100) + '%'}</span></div>
       <div class="row-time">${fmt.rel(c.lastRead) || (c.addedAt ? fmt.rel(c.addedAt) + '加入' : '')}</div>
       <div class="row-size">${fmt.bytes(b.size)}</div>
@@ -2975,12 +2991,13 @@ function bookmarkViewHTML() {
     const bms = (S.cfg.books[b.id] || {}).bookmarks || [];
     const rows = items.map((m, i) => {
       const ix = bms.indexOf(m);
-      return `<div class="bmk" data-bmk="${esc(b.id)}" data-c="${m.c}" data-o="${m.o}" data-ix="${ix}" role="button" tabindex="0" style="--i:${Math.min(i, 12)}" aria-label="${esc(b.title)} ${chName(m)}">
+      return `<div class="bmk" data-bmk="${esc(b.id)}" data-c="${m.c}" data-o="${m.o}" data-ix="${ix}" role="button" tabindex="0" style="--i:${Math.min(i, 12)}" aria-label="${esc(dispTitle(b.title))} ${chName(m)}">
         <div class="bmk-rib" aria-hidden="true" style="--c:var(--c${cIdx})">${m.c + 1}</div>
         <div class="bmk-main"><div class="bmk-h"><span class="bmk-ch">${chName(m)}</span><span class="bmk-at">${fmt.rel(m.at)}</span><button class="bmk-del" aria-label="删除这条书签">${ic('x')}</button></div><div class="bmk-t">${esc(m.excerpt || m.title || '（这处没有摘到文字）')}</div></div>
       </div>`;
     }).join('');
-    return `<div class="bmk-group"><div class="bmk-book"><div class="bmk-book-cover" aria-hidden="true" style="--c:var(--c${cIdx})">${esc(b.title[0] || '书')}</div><div class="bmk-book-title" title="${esc(b.title)}">${esc(b.title)}</div><div class="bmk-book-n">${totals.get(b.id)} 个书签</div></div>${rows}</div>`;
+    const bt = dispTitle(b.title);
+    return `<div class="bmk-group"><div class="bmk-book"><div class="bmk-book-cover" aria-hidden="true" style="--c:var(--c${cIdx})">${esc(bt[0] || '书')}</div><div class="bmk-book-title" title="${esc(bt)}">${esc(bt)}</div><div class="bmk-book-n">${totals.get(b.id)} 个书签</div></div>${rows}</div>`;
   }).join('');
   return `<div class="bmk-list">${html}</div>` + pagerHTML(list.length);
 }
@@ -2989,10 +3006,10 @@ function resumeHTML(b) {
   const chName = c.progress && c.meta && c.meta.chapters ? `第 ${c.progress.c + 1} 章${c.progress.title ? ' · ' + esc(c.progress.title) : ''}` : (c.lastChapterTitle ? esc(c.lastChapterTitle) : '从头开始');
   return `<div class="resume" data-id="${esc(b.id)}" role="button" tabindex="0">
     <div class="book-cover t-tilt" style="aspect-ratio:3/4;width:72px;margin:0;flex:none"><div class="t-tilt-card">${coverHTML(b)}<div class="t-tilt-glare"></div></div></div>
-    <div class="resume-info"><div class="resume-eyebrow">${ic('bookmark', 'ic--s')} 上次读到</div><h2 class="resume-title">${esc(b.title)}</h2><div class="resume-ch">${chName}</div>
+    <div class="resume-info"><div class="resume-eyebrow">${ic('bookmark', 'ic--s')} 上次读到</div><h2 class="resume-title">${esc(dispTitle(b.title))}</h2><div class="resume-ch">${chName}</div>
       <div class="resume-progress"><div class="bar"><i style="width:${(pct * 100).toFixed(1)}%"></i></div><span>${(pct * 100).toFixed(1)}%</span></div></div>
     <div class="resume-act"><button class="btn btn--ink resume-go">${ic('book')} 继续阅读</button><span class="resume-time">${fmt.rel(c.lastRead)}${c.readTime ? ' · 已读 ' + fmt.dur(c.readTime) : ''}</span></div>
-    <div class="resume-ghost" aria-hidden="true">${esc(b.title[0] || '续')}</div>
+    <div class="resume-ghost" aria-hidden="true">${esc((dispTitle(b.title)[0]) || '续')}</div>
   </div>`;
 }
 /* 统计块口径：跟着当前列表走——单本是筛选后的书，文件夹是当前目录，合集是命中的书 */
@@ -3131,11 +3148,16 @@ function syncTabCounts() {
   const mode = S.cfg.shelf.mode;
   if (dirty && (mode === 'fav' || mode === 'bookmark')) requestAnimationFrame(() => modeTabs && modeTabs.snap());
 }
-let statTucked = false, statLastTop = 0;
+let statTucked = false, statLastTop = 0, statLockUntil = 0, statSettleTimer = 0;
 function setStatTucked(v) {
   if (v === statTucked) return;
   statTucked = v;
   const row = $('#statrow'); if (row) row.classList.toggle('is-tucked', v);
+  // 收放要 0.26s 才过渡完，这期间可视高度一直在变、scrollTop 会被浏览器顺手动，
+  // 算出来的方向全是假的。锁到过渡结束，再把基准对齐到真实位置。
+  statLockUntil = performance.now() + 320;
+  clearTimeout(statSettleTimer);
+  statSettleTimer = setTimeout(() => { const el = $('#content'); if (el) statLastTop = el.scrollTop; }, 340);
 }
 function renderShelf() {
   const wrap = $('#wrap'); const sh = S.cfg.shelf;
@@ -3603,7 +3625,7 @@ async function indexAll() {
       if (!S.books.has(b.id)) { idxStat.done++; paintIdxBar(); continue; }
       const c = bookCfg(b.id);
       c.indexing = true;
-      idxStat.title = b.title; paintIdxBar();
+      idxStat.title = dispTitle(b.title); paintIdxBar();
       const card = $(`.book[data-id="${CSS.escape(b.id)}"] .book-meta, .row[data-id="${CSS.escape(b.id)}"] .row-sub`);
       try {
         const data = await Lib.getContent(b);
@@ -3866,7 +3888,7 @@ function toggleFav(b, btn) {
 function bookMenu(b, anchor) {
   const c = S.cfg.books[b.id] || {};
   showMenu(anchor, [
-    { heading: b.title },
+    { heading: dispTitle(b.title) },
     { label: '查看详情', icon: 'info', onClick: () => showDetail(b) },
     { label: c.favorite ? '取消收藏' : '收藏', icon: 'heart', onClick: () => { const cc = bookCfg(b.id); cc.favorite = !cc.favorite; Store.schedule(); renderShelf(); } },
     { label: bookState(b) === 'done' ? '标为未读' : '标为已读完', icon: 'check', onClick: () => { const cc = bookCfg(b.id); cc.finished = bookState(b) !== 'done'; if (cc.finished) cc.percent = 1; else { cc.percent = 0; cc.progress = null; } Store.schedule(); renderShelf(); } },
@@ -3881,7 +3903,7 @@ function showDetail(b) {
   const c = S.cfg.books[b.id] || {}, m = c.meta || {};
   Modal.show({
     title: '书籍详情', small: false,
-    body: `<div class="detail">${coverHTML(b)}<div><h3>${esc(b.title)}</h3>
+    body: `<div class="detail">${coverHTML(b)}<div><h3>${esc(dispTitle(b.title))}</h3>
       <dl class="kv"><dt>文件</dt><dd>${esc(b.name)}</dd>${m.author ? `<dt>作者</dt><dd>${esc(m.author)}</dd>` : ''}<dt>章节</dt><dd>${m.chapters ? fmt.num(m.chapters) + ' 章' : '未索引'}</dd><dt>字数</dt><dd>${m.length ? fmt.wan(m.length) : '—'}</dd><dt>大小</dt><dd>${fmt.bytes(b.size)}</dd>${m.encoding ? `<dt>编码</dt><dd>${esc(m.encoding.toUpperCase())}</dd>` : ''}<dt>进度</dt><dd>${(bookPct(b) * 100).toFixed(1)}%</dd><dt>累计阅读</dt><dd>${fmt.dur(c.readTime || 0)}</dd><dt>最近阅读</dt><dd>${c.lastRead ? fmt.rel(c.lastRead) : '从未'}</dd><dt>书签 / 书摘</dt><dd>${(c.bookmarks || []).length} / ${(c.excerpts || []).length}</dd></dl>
       <div class="detail-acts"><button class="btn btn--ink" data-act="read">${ic('book')} ${c.progress ? '继续阅读' : '开始阅读'}</button><button class="btn" data-act="start">${ic('rotate')} 从头读</button><button class="btn ${c.favorite ? 'btn--accent' : ''}" data-act="fav">${ic('heart')} ${c.favorite ? '已收藏' : '收藏'}</button></div></div></div>`,
     foot: `<button class="btn btn--ghost btn--danger" data-act="clear">${ic('trash')} 清除进度</button><div class="spacer"></div><button class="btn" data-act="close">关闭</button>`,
@@ -3944,6 +3966,8 @@ function showSettings() {
         <select class="field" id="set-sort" style="width:130px;height:34px">${rows.map((r) => `<option value="${r.k}">${r.n}</option>`).join('')}</select></div>
       <div class="set-item">${ic('book')}<div class="set-item-text"><b>书架单页项数</b><span>各标签通用，超过这个数才分页，默认 200</span></div>
         <input class="field" id="set-per" type="number" min="10" max="2000" step="10" inputmode="numeric" value="${perPageOf()}" style="width:96px;height:34px;text-align:center"></div>
+      <div class="set-item">${ic('eye')}<div class="set-item-text"><b>书名显示过滤</b><span>书名里出现的这些字符不显示，留空则原样显示</span></div>
+        <input class="field" id="set-title-strip" value="${esc(sh.titleStrip || '')}" placeholder="【】「」《》" style="width:140px;height:34px;text-align:center"></div>
     </div>
     <h4>个性化</h4>
     ${identityHTML()}
@@ -3977,6 +4001,7 @@ function showSettings() {
     sh.perPage = Math.min(2000, Math.max(10, Number.isFinite(n) && n > 0 ? n : 200));
     e.target.value = sh.perPage; Store.saveNow(); S.pageKey = ''; renderShelf();
   };
+  $('#set-title-strip').onchange = (e) => { sh.titleStrip = e.target.value.trim(); e.target.value = sh.titleStrip; Store.saveNow(); renderShelf(); };
   const act = (name, fn) => $$(`[data-act="${name}"]`, $('#modal')).forEach((x) => (x.onclick = fn));
   act('pick', () => { Modal.close(); pickFolder(); });
   act('pick-files', () => { Modal.close(); pickFiles(); });
@@ -4271,7 +4296,10 @@ function bindShelf() {
     const el = $('#content'), y = el.scrollTop, d = y - statLastTop;
     statLastTop = y;
     if (y <= 6) { setStatTucked(false); return; }
-    if (Math.abs(d) < 5) return;
+    if (performance.now() < statLockUntil) return;
+    if (Math.abs(d) < 14) return;
+    // 收起会把可视区加高：要是加高之后就没得滚了，等于把用户顶回顶部，宁可不收
+    if (d > 0) { const row = $('#statrow'); if (row && el.scrollHeight - el.clientHeight <= row.offsetHeight + 8) return; }
     setStatTucked(d > 0);
   }, { passive: true });
 
@@ -4332,7 +4360,7 @@ const Reader = {
     R.chromeOff = false; R.closePanels(); R.hideSel();
     const rd = $('#reader'); rd.classList.remove('chrome-off', 'is-leaving'); rd.hidden = false;
     $('#toasts').style.bottom = '132px';
-    $('#r-book').textContent = book.title; $('#r-flow').innerHTML = `<div class="rd-loading"><div>${ic('book', 'ic--l')}<div>正在翻开…</div></div></div>`;
+    $('#r-book').textContent = dispTitle(book.title); $('#r-flow').innerHTML = `<div class="rd-loading"><div>${ic('book', 'ic--l')}<div>正在翻开…</div></div></div>`;
     R.updateFav(); applySettings();
     clearInterval(R.readTimer); R.readTimer = setInterval(() => R.tick(), 15000);
     await R.loadChapter(pos && Number.isFinite(pos.c) ? pos.c : 0, pos && pos.o || 0, { instant: true });
