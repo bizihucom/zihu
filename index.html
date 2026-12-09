@@ -2064,7 +2064,7 @@ s.parentNode.insertBefore(hm, s);
     <span class="sf-lead">纸湖是开源项目（AGPL-3.0），源码与版本更新在</span>
     <span class="sf-lead-sm">AGPL-3.0 · 源码在</span>
     <a href="https://github.com/bizihucom/zihu" target="_blank" rel="noopener noreferrer">github.com/bizihucom/zihu</a>
-    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v1.8.4</a>
+    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v1.8.5</a>
   </footer>
 </div>
 
@@ -2493,7 +2493,7 @@ const IDENT_SHOW = { seal: '印章字', text: '名称与副标题', stats: '头�
 /* ---------- 版本：跟随 GitHub 仓库的最新 tag ---------- */
 const REPO = 'bizihucom/zihu';
 const REPO_URL = 'https://github.com/' + REPO;
-const APP_VER = '1.8.4';   // 离线兜底；发新 tag 时同步这里的数字
+const APP_VER = '1.8.5';   // 离线兜底；发新 tag 时同步这里的数字
 let GH_TAG = '';
 const verText = () => GH_TAG || ('v' + APP_VER);
 const verHref = () => (GH_TAG ? `${REPO_URL}/releases/tag/${GH_TAG}` : `${REPO_URL}/releases`);
@@ -2631,7 +2631,7 @@ const hashIdx = (str, n) => { let h = 2166136261; for (let i = 0; i < str.length
 const cleanTitle = (name) => name.replace(/\.txt$/i, '').replace(/[（(]\s*\d+\s*[)）]$/, '').replace(/[_\-—\s]*(最新章节|未删减|精校|精排版|全文|完结|完整版|txt|TXT).*$/, '').trim() || '未命名';
 
 /* ===================== 书库：解码 / 分章 ===================== */
-const HEAD_RE = /^[ \t\u3000]{0,4}(?:第[ \t]*[0-9０-９零一二三四五六七八九十百千万两〇○]+[ \t]*[章回卷集部篇节话]|Chapter[ \t]+\d+|CHAPTER[ \t]+[IVXLC\d]+|Vol(?:ume)?\.?[ \t]+\d+|序章|序言|楔子|前言|引子|尾声|后记|终章|番外篇?|附录|编外)[^\n]{0,40}$/gm;
+const HEAD_RE = /^[ \t\u3000]{0,4}【?(?:第[ \t]*[0-9０-９零一二三四五六七八九十百千万两〇○]+[ \t]*[章回卷集部篇节话]|Chapter[ \t]+\d+|CHAPTER[ \t]+[IVXLC\d]+|Vol(?:ume)?\.?[ \t]+\d+|序章|序言|楔子|前言|引子|尾声|后记|终章|番外篇?|附录|编外)[^\n]{0,40}】?$/gm;
 const AUTHOR_RE = /(?:作\s*者|著\s*者|原\s*著|作者名)\s*[:：\]】\[【(（]?\s*([^\s，。、:：<>《》\]\[【】)（,;；/\\]{1,20})/;
 /* 快照里恢复出来的书没有文件句柄：按 id 里的相对路径，从来源目录现走一次。
    顺带处理「刷新后目录权限变成待确认」的情况——点击本身就是用户手势，可以当场要权限。 */
