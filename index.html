@@ -2064,7 +2064,7 @@ s.parentNode.insertBefore(hm, s);
     <span class="sf-lead">纸湖是开源项目（AGPL-3.0），源码与版本更新在</span>
     <span class="sf-lead-sm">AGPL-3.0 · 源码在</span>
     <a href="https://github.com/bizihucom/zihu" target="_blank" rel="noopener noreferrer">github.com/bizihucom/zihu</a>
-    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v1.8.7</a>
+    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v1.8.8</a>
   </footer>
 </div>
 
@@ -2493,7 +2493,7 @@ const IDENT_SHOW = { seal: '印章字', text: '名称与副标题', stats: '头�
 /* ---------- 版本：跟随 GitHub 仓库的最新 tag ---------- */
 const REPO = 'bizihucom/zihu';
 const REPO_URL = 'https://github.com/' + REPO;
-const APP_VER = '1.8.7';   // 离线兜底；发新 tag 时同步这里的数字
+const APP_VER = '1.8.8';   // 离线兜底；发新 tag 时同步这里的数字
 let GH_TAG = '';
 const verText = () => GH_TAG || ('v' + APP_VER);
 const verHref = () => (GH_TAG ? `${REPO_URL}/releases/tag/${GH_TAG}` : `${REPO_URL}/releases`);
@@ -3283,7 +3283,16 @@ const colRanges = (s) => colWords(s).map((w) => {
   const n = parseInt(w, 10);
   return isNaN(n) ? null : [n, n];
 }).filter(Boolean);
-const colSig = (c) => JSON.stringify([c.title, c.author, c.chapters, c.content, c.match]) + '|' + S.books.size + '|' + [...S.books.values()].reduce((n, b) => n + b.size, 0);
+/* 书库指纹：书本数 + 总大小。书多时每次渲染都全库求和太浪费，缓存起来；
+   只在 S.books 换了引用（扫描/刷新）或数量变了（移出书架）时重算。 */
+let colLibMemo = { key: null, size: -1, str: '' };
+function libSig() {
+  if (colLibMemo.key === S.books && colLibMemo.size === S.books.size) return colLibMemo.str;
+  let sum = 0; for (const b of S.books.values()) sum += b.size;
+  colLibMemo = { key: S.books, size: S.books.size, str: S.books.size + '|' + sum };
+  return colLibMemo.str;
+}
+const colSig = (c) => JSON.stringify([c.title, c.author, c.chapters, c.content, c.match]) + '|' + libSig();
 const colCache = new Map();
 function colResult(c) {
   const hit = colCache.get(c.id), sig = colSig(c);
