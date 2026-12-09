@@ -2064,7 +2064,7 @@ s.parentNode.insertBefore(hm, s);
     <span class="sf-lead">纸湖是开源项目（AGPL-3.0），源码与版本更新在</span>
     <span class="sf-lead-sm">AGPL-3.0 · 源码在</span>
     <a href="https://github.com/bizihucom/zihu" target="_blank" rel="noopener noreferrer">github.com/bizihucom/zihu</a>
-    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v1.8.5</a>
+    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v1.8.6</a>
   </footer>
 </div>
 
@@ -2493,7 +2493,7 @@ const IDENT_SHOW = { seal: '印章字', text: '名称与副标题', stats: '头�
 /* ---------- 版本：跟随 GitHub 仓库的最新 tag ---------- */
 const REPO = 'bizihucom/zihu';
 const REPO_URL = 'https://github.com/' + REPO;
-const APP_VER = '1.8.5';   // 离线兜底；发新 tag 时同步这里的数字
+const APP_VER = '1.8.6';   // 离线兜底；发新 tag 时同步这里的数字
 let GH_TAG = '';
 const verText = () => GH_TAG || ('v' + APP_VER);
 const verHref = () => (GH_TAG ? `${REPO_URL}/releases/tag/${GH_TAG}` : `${REPO_URL}/releases`);
@@ -3291,6 +3291,12 @@ function colResult(c) {
   if (!hit || hit.busy !== sig) { colCache.set(c.id, { sig: '', busy: sig, ids: new Set(), len: 0, total: 0 }); runCollection(c, sig); }
   return colCache.get(c.id);
 }
+/* 合集匹配进度只改那行文字，不重绘本页——书多时整页重绘会让所有卡片重播动画，一直闪 */
+function updateColProgress(c) {
+  const r = colCache.get(c.id); if (!r) return;
+  const txt = r.sig ? `${r.ids.size} 本 · ${fmt.wan(r.len)}` : (r.total ? `正在匹配 ${r.done || 0}/${r.total}` : '正在匹配…');
+  for (const el of document.querySelectorAll(`[data-col-progress="${CSS.escape(c.id)}"]`)) { if (el.textContent !== txt) el.textContent = txt; }
+}
 async function runCollection(c, sig) {
   const words = { title: colWords(c.title), author: colWords(c.author), content: colWords(c.content) };
   const ranges = colRanges(c.chapters);
@@ -3322,7 +3328,7 @@ async function runCollection(c, sig) {
     if (pass) { ids.add(b.id); len += meta.length || 0; }
     done++;
     if (done % 5 === 0 || done === list.length) { paint(); }
-    if (done % 20 === 0 && done < list.length) renderShelf();
+    if (done % 20 === 0 && done < list.length) updateColProgress(c);
     await new Promise((r) => setTimeout(r, 0));
   }
   colCache.set(c.id, { sig, ids, len, total: list.length, done: list.length });
@@ -3355,7 +3361,7 @@ function collectionCardHTML(c, i) {
       </div><div class="t-tilt-glare"></div>
     </div></div>
     <h3 class="book-title">${esc(c.name)}</h3>
-    <div class="book-meta">${meta}</div>
+    <div class="book-meta" data-col-progress="${esc(c.id)}">${meta}</div>
   </article>`;
 }
 function collectionViewHTML(list) {
@@ -3367,7 +3373,7 @@ function collectionViewHTML(list) {
     html += `<div class="grid">${newCollectionHTML(0)}${cols.map((c, i) => collectionCardHTML(c, i + 1)).join('')}</div>`;
   } else {
     const rows = `<div class="row" data-new-collection tabindex="0" role="button" style="--i:0"><div class="row-cover">${ic('plus')}</div><div style="min-width:0"><div class="row-title">创建合集</div><div class="row-sub">按条件自动归集</div></div><div class="row-prog"></div><div class="row-time"></div><div class="row-size"></div><div class="row-fav"></div></div>`
-      + cols.map((c, i) => { const r = colResult(c); return `<div class="row" data-col="${esc(c.id)}" tabindex="0" role="button" style="--i:${i + 1}"><div class="row-cover" style="--c:var(--c${hashIdx(c.name || '集', 8)})">${esc((c.name || '集')[0])}</div><div style="min-width:0"><div class="row-title">${esc(c.name)}</div><div class="row-sub">${r.sig ? r.ids.size + ' 本 · ' + fmt.wan(r.len) : '正在匹配…'}</div></div><div class="row-prog"></div><div class="row-time"></div><div class="row-size">${r.sig ? fmt.wan(r.len) : ''}</div><div class="row-fav"></div></div>`; }).join('');
+      + cols.map((c, i) => { const r = colResult(c); return `<div class="row" data-col="${esc(c.id)}" tabindex="0" role="button" style="--i:${i + 1}"><div class="row-cover" style="--c:var(--c${hashIdx(c.name || '集', 8)})">${esc((c.name || '集')[0])}</div><div style="min-width:0"><div class="row-title">${esc(c.name)}</div><div class="row-sub" data-col-progress="${esc(c.id)}">${r.sig ? r.ids.size + ' 本 · ' + fmt.wan(r.len) : '正在匹配…'}</div></div><div class="row-prog"></div><div class="row-time"></div><div class="row-size">${r.sig ? fmt.wan(r.len) : ''}</div><div class="row-fav"></div></div>`; }).join('');
     html += `<div class="row-head"><span></span><span>合集</span><span></span><span></span><span>字数</span><span></span></div><div class="list">${rows}</div>`;
   }
   return html;
@@ -3379,7 +3385,7 @@ function collectionDetailHTML() {
   const hit = [...S.books.values()].filter((b) => r.ids.has(b.id) && stateOk(b));
   const conds = [colWords(c.title).length && `书名含「${esc(colWords(c.title).join('、'))}」`, colWords(c.author).length && `作者含「${esc(colWords(c.author).join('、'))}」`, colWords(c.chapters).length && `章节 ${esc(c.chapters)}`, colWords(c.content).length && `正文含「${esc(colWords(c.content).join('、'))}」`].filter(Boolean).join(c.match === 'any' ? ' 或 ' : ' 且 ');
   let html = `<div class="crumbs"><a data-col-back>合集</a><span class="sep">›</span><b>${esc(c.name)}</b></div>`;
-  html += `<div class="banner">${ic('book')}<span><b>${esc(c.name)}</b> · ${r.sig ? `${r.ids.size} 本 · ${fmt.wan(r.len)}` : '正在匹配…'}${conds ? `<br><span style="opacity:.72">${conds}</span>` : ''}</span><div class="spacer"></div><button class="btn btn--sm btn--ghost" data-col-edit="${esc(c.id)}">${ic('settings')} 编辑</button><button class="btn btn--sm btn--ghost btn--danger" data-col-del="${esc(c.id)}">${ic('trash')} 删除</button></div>`;
+  html += `<div class="banner">${ic('book')}<span><b>${esc(c.name)}</b> · <span data-col-progress="${esc(c.id)}">${r.sig ? `${r.ids.size} 本 · ${fmt.wan(r.len)}` : '正在匹配…'}</span>${conds ? `<br><span style="opacity:.72">${conds}</span>` : ''}</span><div class="spacer"></div><button class="btn btn--sm btn--ghost" data-col-edit="${esc(c.id)}">${ic('settings')} 编辑</button><button class="btn btn--sm btn--ghost btn--danger" data-col-del="${esc(c.id)}">${ic('trash')} 删除</button></div>`;
   if (!r.sig) return html + `<p class="col-lead">正在翻正文，书多的时候要等一会儿…</p>`;
   if (!hit.length) return html + emptyHTML('没有符合条件的书', '改改筛选条件，或者换个筛选。');
   html += S.cfg.shelf.view === 'grid' ? `<div class="grid">${hit.map(cardHTML).join('')}</div>` : listHTML(hit);
@@ -3413,9 +3419,9 @@ function openCollectionDialog(id) {
     const nc = { name: val('col-name'), title: val('col-title'), author: val('col-author'), chapters: val('col-chap'), content: val('col-content'), match };
     if (!colWords(nc.title).length && !colWords(nc.author).length && !colWords(nc.chapters).length && !colWords(nc.content).length) { Toast.show('至少填一个筛选条件', { icon: 'info' }); return; }
     if (!nc.name) nc.name = autoColName(nc);
-    if (cur) Object.assign(cur, nc);
+    if (cur) { Object.assign(cur, nc); colCache.delete(cur.id); }
     else { nc.id = 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 4); nc.at = Date.now(); (S.cfg.collections ||= []).push(nc); }
-    colCache.clear(); Store.schedule(); Modal.close(); S.cfg.shelf.mode = 'collection'; S.colId = null;
+    Store.schedule(); Modal.close(); S.cfg.shelf.mode = 'collection'; S.colId = null;
     modeTabs && modeTabs.set('collection', false);
     renderShelf();
     Toast.show(cur ? '合集已更新' : `已创建合集「${nc.name}」`);
