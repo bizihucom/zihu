@@ -805,7 +805,9 @@ html.no-seal.no-text .brand { display: none; }
 .fs-foot { padding: 2px 18px 12px; font-size: 11px; color: var(--muted); letter-spacing: .02em; }
 
 .content { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 12px 28px 32px; position: relative; scrollbar-gutter: stable; display: flex; flex-direction: column; }
-.wrap { width: 100%; margin: 0 auto; flex: 1 0 auto; display: flex; flex-direction: column; }
+.wrap { max-width: 1240px; width: 100%; margin: 0 auto; flex: 1 0 auto; display: flex; flex-direction: column; }
+/* 设置里勾了「宫格铺满宽屏」才放开；否则保持 1240 居中 */
+html[data-wide] .wrap { max-width: none; }
 /* 宫格铺满整屏（大屏一行放更多书）；文字密集的块仍按 1240 居中，免得一行太长 */
 .crumbs, .banner, .list, .row-head, .resume, .bmk-list, .col-lead, .pager, .detail, .empty { max-width: 1240px; width: 100%; margin-inline: auto; }
 
@@ -2066,7 +2068,7 @@ s.parentNode.insertBefore(hm, s);
     <span class="sf-lead">纸湖是开源项目（AGPL-3.0），源码与版本更新在</span>
     <span class="sf-lead-sm">AGPL-3.0 · 源码在</span>
     <a href="https://github.com/bizihucom/zihu" target="_blank" rel="noopener noreferrer">github.com/bizihucom/zihu</a>
-    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v1.9.2</a>
+    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v1.9.3</a>
   </footer>
 </div>
 
@@ -2495,7 +2497,7 @@ const IDENT_SHOW = { seal: '印章字', text: '名称与副标题', stats: '头�
 /* ---------- 版本：跟随 GitHub 仓库的最新 tag ---------- */
 const REPO = 'bizihucom/zihu';
 const REPO_URL = 'https://github.com/' + REPO;
-const APP_VER = '1.9.2';   // 离线兜底；发新 tag 时同步这里的数字
+const APP_VER = '1.9.3';   // 离线兜底；发新 tag 时同步这里的数字
 let GH_TAG = '';
 const verText = () => GH_TAG || ('v' + APP_VER);
 const verHref = () => (GH_TAG ? `${REPO_URL}/releases/tag/${GH_TAG}` : `${REPO_URL}/releases`);
@@ -2549,7 +2551,7 @@ const LEGACY_IDENTITY = { seal: '纸', name: '纸间', sub: '本地小说阅读�
 const DEFAULTS = {
   version: 1, app: '纸湖', identity: { ...IDENTITY_DEFAULTS },
   settings: { theme: 'paper', font: 'serif', size: 18, lh: 1.9, ls: 0, pp: 0.9, margin: 2, mode: 'page', anim: 'slide', ttsRate: 1, autoSec: 8, wheel: true, tapZone: true, autoTheme: true },
-  shelf: { view: 'grid', sort: 'recent', filter: 'all', theme: 'auto', skin: 'paper', mode: 'book', perPage: 200, titleStrip: '【】「」《》' },
+  shelf: { view: 'grid', sort: 'recent', filter: 'all', theme: 'auto', skin: 'paper', mode: 'book', perPage: 200, titleStrip: '【】「」《》', fullWidth: false },
   collections: [],
   lastBook: null,
   books: {},
@@ -3968,6 +3970,8 @@ function showSettings() {
         <input class="field" id="set-per" type="number" min="10" max="2000" step="10" inputmode="numeric" value="${perPageOf()}" style="width:96px;height:34px;text-align:center"></div>
       <div class="set-item">${ic('eye')}<div class="set-item-text"><b>书名显示过滤</b><span>书名里出现的这些字符不显示，留空则原样显示</span></div>
         <input class="field" id="set-title-strip" value="${esc(sh.titleStrip || '')}" placeholder="【】「」《》" style="width:140px;height:34px;text-align:center"></div>
+      <div class="set-item">${ic('maximize')}<div class="set-item-text"><b>宫格铺满宽屏</b><span>大屏上一行放更多书；不勾选时宫格限宽居中</span></div>
+        <button class="t-toggle" id="set-wide" role="switch" data-on="${!!sh.fullWidth}" aria-label="宫格铺满宽屏"><span class="t-toggle-thumb"></span></button></div>
     </div>
     <h4>个性化</h4>
     ${identityHTML()}
@@ -4002,6 +4006,12 @@ function showSettings() {
     e.target.value = sh.perPage; Store.saveNow(); S.pageKey = ''; renderShelf();
   };
   $('#set-title-strip').onchange = (e) => { sh.titleStrip = e.target.value.trim(); e.target.value = sh.titleStrip; Store.saveNow(); renderShelf(); };
+  $('#set-wide').onclick = (e) => {
+    const b = e.currentTarget;
+    sh.fullWidth = b.dataset.on !== 'true';
+    b.classList.add('is-init'); b.dataset.on = sh.fullWidth;
+    applyShelfWidth(); Store.saveNow(); renderShelf();
+  };
   const act = (name, fn) => $$(`[data-act="${name}"]`, $('#modal')).forEach((x) => (x.onclick = fn));
   act('pick', () => { Modal.close(); pickFolder(); });
   act('pick-files', () => { Modal.close(); pickFiles(); });
@@ -4062,8 +4072,15 @@ async function importConfig(file) {
 /* 界面风格（皮肤）：paper = 原有的宣纸墨印；aerial = 仿 tvOS 的玻璃与系统色。
    皮肤只换界面这层壳，阅读器正文配色仍由 settings.theme 单独控制。 */
 const SKINS = [{ v: 'paper', n: '纸感' }, { v: 'aerial', n: '苹果' }, { v: 'mono', n: '黑白' }];
+/* 宫格是否铺满宽屏：只在设置了 shelf.fullWidth 时放开 .wrap，文字块仍限宽居中 */
+function applyShelfWidth() {
+  const root = document.documentElement;
+  if (S.cfg.shelf && S.cfg.shelf.fullWidth) root.dataset.wide = '1';
+  else delete root.dataset.wide;
+}
 function applyShelfTheme(opts) {
   const sh = S.cfg.shelf, st = S.cfg.settings;
+  applyShelfWidth();
   const mode = sh.theme === 'auto' ? (systemDark.matches ? 'dark' : 'light') : sh.theme;
   const root = document.documentElement;
   const skin = SKINS.some((s) => s.v === sh.skin) ? sh.skin : 'paper';
