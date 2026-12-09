@@ -2050,7 +2050,7 @@ s.parentNode.insertBefore(hm, s);
     <span class="sf-lead">纸湖是开源项目（AGPL-3.0），源码与版本更新在</span>
     <span class="sf-lead-sm">AGPL-3.0 · 源码在</span>
     <a href="https://github.com/bizihucom/zihu" target="_blank" rel="noopener noreferrer">github.com/bizihucom/zihu</a>
-    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v1.8.2</a>
+    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v1.8.3</a>
   </footer>
 </div>
 
@@ -2479,7 +2479,7 @@ const IDENT_SHOW = { seal: '印章字', text: '名称与副标题', stats: '头�
 /* ---------- 版本：跟随 GitHub 仓库的最新 tag ---------- */
 const REPO = 'bizihucom/zihu';
 const REPO_URL = 'https://github.com/' + REPO;
-const APP_VER = '1.8.2';   // 离线兜底；发新 tag 时同步这里的数字
+const APP_VER = '1.8.3';   // 离线兜底；发新 tag 时同步这里的数字
 let GH_TAG = '';
 const verText = () => GH_TAG || ('v' + APP_VER);
 const verHref = () => (GH_TAG ? `${REPO_URL}/releases/tag/${GH_TAG}` : `${REPO_URL}/releases`);
@@ -2537,6 +2537,7 @@ const DEFAULTS = {
   collections: [],
   lastBook: null,
   books: {},
+  hidden: [],   // 用户主动「移出书架」的书（文件还在原处，只是不显示）
 };
 const FONTS = {
   serif: { name: '宋体', family: '"Songti SC","Noto Serif CJK SC","Source Han Serif SC","Source Han Serif CN","STSong","SimSun",serif' },
@@ -2606,7 +2607,7 @@ function mergeCfg(saved) {
   const shelf = { ...DEFAULTS.shelf, ...(c.shelf || {}) };
   // 收藏从筛选项升级成独立模式：老配置里存着 filter:'fav' 的直接搬过去
   if (shelf.filter === 'fav') { shelf.filter = 'all'; shelf.mode = 'fav'; }
-  return { ...DEFAULTS, ...c, app: DEFAULTS.app, identity, settings: { ...DEFAULTS.settings, ...(c.settings || {}) }, shelf, books: c.books || {}, collections: Array.isArray(c.collections) ? c.collections : [] };
+  return { ...DEFAULTS, ...c, app: DEFAULTS.app, identity, settings: { ...DEFAULTS.settings, ...(c.settings || {}) }, shelf, books: c.books || {}, collections: Array.isArray(c.collections) ? c.collections : [], hidden: Array.isArray(c.hidden) ? c.hidden : [] };
 }
 async function loadConfig() { S.cfg = mergeCfg(await Store.load()); S.cfgReady = true; applyBrand(); }
 const bookCfg = (id) => (S.cfg.books[id] ||= { addedAt: Date.now() });
@@ -3114,7 +3115,13 @@ function renderShelf() {
     if (S.fs.seq || S.fs.books.size) fsReset('');
     // 来源全被「隐藏」时不算空目录：直接回到首屏，省得看见一句「这里没有 txt」
     const hasSrc = S.srcs.some((s) => s.enabled);
-    wrap.innerHTML = (hasSrc ? emptyHTML('这个位置里没有 txt 文件', NEEDS_FILES ? '换一批文件，或点上面的按钮重新选择。' : '再添加一个文件夹，或者直接把 txt 拖进来。', `${NEEDS_FILES ? '' : `<button class="btn" data-act="pick">${ic('folder')} 添加文件夹</button>`}<button class="btn ${NEEDS_FILES ? '' : 'btn--ghost'}" data-act="pick-files">${ic('upload')} 添加文件</button><button class="btn btn--ghost" data-act="rescan">${ic('refresh')} 重新扫描</button>`) : heroHTML())
+    // 全被自己移出书架的那次，别再说「这里没有 txt」——文件明明还在
+    const hidAll = (S.cfg.hidden || []).length > 0;
+    wrap.innerHTML = (hasSrc
+      ? (hidAll
+        ? emptyHTML('书架空了', `这本文件夹里还有 ${S.cfg.hidden.length} 本被你移出了书架，可以在设置里「全部放回」。`, `<button class="btn" data-act="pick">${ic('folder')} 添加文件夹</button><button class="btn btn--ghost" data-act="rescan">${ic('refresh')} 重新扫描</button>`)
+        : emptyHTML('这个位置里没有 txt 文件', NEEDS_FILES ? '换一批文件，或点上面的按钮重新选择。' : '再添加一个文件夹，或者直接把 txt 拖进来。', `${NEEDS_FILES ? '' : `<button class="btn" data-act="pick">${ic('folder')} 添加文件夹</button>`}<button class="btn ${NEEDS_FILES ? '' : 'btn--ghost'}" data-act="pick-files">${ic('upload')} 添加文件</button><button class="btn btn--ghost" data-act="rescan">${ic('refresh')} 重新扫描</button>`))
+      : heroHTML())
       + (S.pendingDir ? `<div class="banner">${ic('info')}<span>上次打开的「<b>${esc(S.pendingDir.name)}</b>」需要重新授权才能访问。</span><div class="spacer"></div><button class="btn btn--sm" data-act="reauth">${ic('folder-open')} 继续使用</button><button class="btn btn--sm btn--ghost" data-act="pick">换个位置</button></div>` : '')
       + brokenBannerHTML();
     requestAnimationFrame(() => requestAnimationFrame(() => $('#hero-text')?.classList.add('is-shown')));
@@ -3396,27 +3403,32 @@ function paintIdxBar() {
   if (fill) fill.style.width = (idxStat.total ? Math.round((idxStat.done / idxStat.total) * 100) : 0) + '%';
   const now = $('.idx-now', bar); if (now) now.textContent = idxStat.title;
 }
-async function scan() {
-  S.scanning = true; renderShelf();
+async function scan({ quiet = false } = {}) {
+  const prevBooks = S.books;
+  if (!quiet) { S.scanning = true; reconcileSeq++; renderShelf(); }   // 手动扫了，后台那次核对就不必了
   const entries = [];
   const srcs = activeSrcs();
+  let abort = false;
   for (const s of srcs) {
     try {
       if (s.kind === 'dir' && s.handle) {
         let perm = 'granted';
         try { perm = await s.handle.queryPermission({ mode: s.writable ? 'readwrite' : 'read' }); } catch (e) { perm = 'granted'; }
         if (perm === 'prompt' && s.writable) { try { perm = await s.handle.queryPermission({ mode: 'read' }); } catch (e) { /* ignore */ } }
-        if (perm !== 'granted') { s.needsAuth = true; continue; }
+        // 静默核对时权限掉了就整轮作废：不然会把整个书架当成「文件都没了」
+        if (perm !== 'granted') { if (quiet) { abort = true; break; } s.needsAuth = true; continue; }
         s.needsAuth = false;
         const list = await Lib.scanDir(s.handle, s.prefix || '');
         for (const e of list) entries.push(e);
       } else if (s.kind === 'files' && s.files) {
         for (const f of s.files) entries.push({ id: s.prefix + 'file:' + f.name, name: f.name, file: f.file });
       }
-    } catch (e) { Toast.show('扫描失败：' + (e.message || e.name), { icon: 'info' }); }
+    } catch (e) { if (quiet) { abort = true; break; } Toast.show('扫描失败：' + (e.message || e.name), { icon: 'info' }); }
   }
+  if (abort) return;
   syncPrimary();
   const books = new Map(); const seen = new Set();
+  const skipped = new Set(S.cfg.hidden || []);   // 用户主动移出书架的书：目录里还有，但不算进来
   for (let i = 0; i < entries.length; i += 40) {
     const batch = entries.slice(i, i + 40);
     const infos = await Promise.all(batch.map(async (e) => {
@@ -3429,7 +3441,7 @@ async function scan() {
       } catch (err) { return { e, broken: true }; }
     }));
     for (const it of infos) {
-      const key = it.e.id; if (seen.has(key)) continue; seen.add(key);
+      const key = it.e.id; if (seen.has(key) || skipped.has(key)) continue; seen.add(key);
       const srcName = key.includes('/') ? key.split('/')[0] : '';
       if (it.broken) {
         const prev = S.cfg.books[key] || {};
@@ -3440,13 +3452,53 @@ async function scan() {
     }
     if (i % 200 === 0) { const s = $('.scan-line span'); if (s) { s.textContent = s.dataset.text = `正在翻找书页… 已找到 ${books.size} 本`; } }
   }
-  for (const b of books.values()) { const c = bookCfg(b.id); if (b.broken) continue; if (c.size && c.size !== b.size) { c.indexing = true; delete c.meta; } c.size = b.size; }
+  let metaLost = 0;
+  for (const b of books.values()) { const c = bookCfg(b.id); if (b.broken) continue; if (c.size && c.size !== b.size) { c.indexing = true; delete c.meta; metaLost++; } c.size = b.size; }
+  const diff = diffBooks(prevBooks, books);
+  // 静默核对时拿到空清单，多半是权限掉了一角或读盘抖了一下：宁可不动，也别把书架清空
+  if (quiet && !books.size && prevBooks.size) return;
   S.books = books; S.scanning = false;
   S.broken = [...books.values()].filter((b) => b.broken).length;
   if (S.cfg.lastBook && !books.has(S.cfg.lastBook)) S.cfg.lastBook = null;
+  if (quiet) {
+    // 后台核对：一样就安静收工，有增减才换书架并说一句
+    if (!diff.add && !diff.del && !diff.chg) return;
+    saveSnap(books); renderShelf(); Store.schedule();
+    const bits = [];
+    if (diff.add) bits.push(`新增 ${diff.add} 本`);
+    if (diff.del) bits.push(`少了 ${diff.del} 本`);
+    if (diff.chg) bits.push(`${diff.chg} 本有变动`);
+    Toast.show('书架更新了：' + bits.join('、'), { icon: 'refresh', dur: 3200 });
+    if (metaLost) indexAll();   // 内容变过的书，旧的字数和章节已经不准了，只能重算
+    return;
+  }
   saveSnap(books);
   renderShelf(); Store.schedule();
   indexAll();
+}
+/* 前后两份书单的差别：新增 / 少了 / 大小变了（含从好变坏） */
+function diffBooks(prev, next) {
+  let add = 0, del = 0, chg = 0;
+  for (const [id, b] of next) {
+    const p = prev.get(id);
+    if (!p) add++;
+    else if (!!p.broken !== !!b.broken) chg++;
+    else if (!b.broken && p.size && b.size && p.size !== b.size) chg++;
+  }
+  for (const id of prev.keys()) if (!next.has(id)) del++;
+  return { add, del, chg };
+}
+/* 书架先画出来，过一会儿再悄悄对一次文件夹：只更新书单，不重建索引。
+   用户中途自己点了「重新扫描」就把这次作废（reconcileSeq 加一）。 */
+let reconcileSeq = 0;
+function scheduleReconcile(delay = 1500) {
+  if (!S.srcs.some((s) => s.kind === 'dir' && s.enabled && !s.needsAuth)) return;
+  const token = ++reconcileSeq;
+  const run = () => {
+    if (token !== reconcileSeq || S.scanning || S.indexing) return;
+    scan({ quiet: true });
+  };
+  setTimeout(() => { if ('requestIdleCallback' in window) requestIdleCallback(run, { timeout: 2500 }); else run(); }, delay);
 }
 async function indexAll() {
   if (S.indexing) return; S.indexing = true;
@@ -3503,9 +3555,9 @@ const FILES_KEY = 'zhijian.filesrcs.v1';   // 文件来源（File 对象）单�
 const SNAP_KEY = 'zhijian.shelf.snap.v1';
 const dirSigOf = () => S.srcs.filter((s) => s.kind === 'dir').map((s) => `${s.id}|${s.prefix || ''}|${s.enabled ? 1 : 0}`).sort().join(',');
 function saveSnap(books) {
-  const recs = [];
+  const recs = []; const skip = new Set(S.cfg.hidden || []);
   for (const b of books.values()) {
-    if (b.file) continue;   // 文件来源的清单本来就在 FILES_KEY 里，用不着扫
+    if (b.file || skip.has(b.id)) continue;   // 文件来源的清单本来就在 FILES_KEY 里，用不着扫
     recs.push({ id: b.id, name: b.name, size: b.size || 0, mtime: b.mtime || 0, broken: b.broken ? 1 : 0 });
   }
   S.snapAt = Date.now();
@@ -3526,9 +3578,9 @@ function filesSourceBooks() {
 /* 按快照还原书架；来源换过了（或从来没扫过）就返回 false，交给 scan() 真读一次 */
 function restoreSnap(snap) {
   if (!snap || snap.v !== 1 || snap.sig !== dirSigOf() || !Array.isArray(snap.books)) return false;
-  const books = filesSourceBooks();
+  const books = filesSourceBooks(); const skip = new Set(S.cfg.hidden || []);
   for (const r of snap.books) {
-    if (!r || !r.id) continue;
+    if (!r || !r.id || skip.has(r.id)) continue;
     books.set(r.id, { id: r.id, name: r.name, title: cleanTitle(r.name), size: r.size || 0, mtime: r.mtime || 0, handle: null, file: null, broken: !!r.broken, src: r.id.includes('/') ? r.id.split('/')[0] : '' });
   }
   if (!books.size) return false;
@@ -3536,6 +3588,19 @@ function restoreSnap(snap) {
   S.broken = [...books.values()].filter((b) => b.broken).length;
   S.snapAt = snap.at || 0;
   return true;
+}
+/* 「移出书架」只记进排除清单：txt 还在硬盘上，只是这台设备不显示。
+   扫描（含后台静默核对）会跳过这些 id，所以自己删掉的书不会自己冒回来。 */
+function hideBook(id) {
+  const b = S.books.get(id); if (!b) return;
+  const hid = (S.cfg.hidden ||= []);
+  if (!hid.includes(id)) hid.push(id);
+  S.books.delete(id);
+  if (S.cfg.lastBook === id) S.cfg.lastBook = null;
+  S.broken = [...S.books.values()].filter((x) => x.broken).length;
+  saveSnap(S.books);
+  Store.schedule(); renderShelf();
+  Toast.show(`已把「${b.title}」移出书架，可在设置里放回`, { icon: 'x', dur: 3200 });
 }
 function newSrcId() { return 's' + (++S.srcSeq) + '-' + Math.random().toString(36).slice(2, 5); }
 /* 第一个目录来源拿到空前缀，保持旧书籍 id 不变（老进度不丢）；后来的一律用「文件夹名/」前缀避免重名冲突 */
@@ -3726,6 +3791,7 @@ function bookMenu(b, anchor) {
     '-',
     { label: '清除本书进度', icon: 'trash', danger: true, onClick: () => { delete S.cfg.books[b.id]; S.cfg.lastBook === b.id && (S.cfg.lastBook = null); Store.schedule(); renderShelf(); Toast.show('已清除「' + b.title + '」的进度'); } },
     ...(b.file && S.srcs.some((s) => s.kind === 'files') ? [{ label: '移出书架', icon: 'x', danger: true, onClick: () => { for (const s of S.srcs) if (s.kind === 'files' && s.files) { s.files = s.files.filter((f) => s.prefix + 'file:' + f.name !== b.id); s.name = (MOBILE ? '导入的 ' : '拖入的 ') + s.files.length + ' 个文件'; } syncPrimary(); saveSrcs(); delete S.cfg.books[b.id]; Store.schedule(); scan(); } }] : []),
+    ...(!b.file && S.srcs.some((s) => s.kind === 'dir') ? [{ label: '移出书架', icon: 'x', danger: true, onClick: () => hideBook(b.id) }] : []),
   ]);
 }
 function showDetail(b) {
@@ -3783,6 +3849,7 @@ function showSettings() {
       <button class="btn btn--sm btn--ghost" data-act="rescan">${ic('refresh')} 重新扫描</button>
     </div>
     <p class="src-hint">勾选的来源才会出现在书架上；取消勾选只是暂时不看，不会动硬盘里的文件。</p>
+    ${S.cfg.hidden.length ? `<div class="src-acts"><span class="src-hint" style="margin:0">已移出书架 ${S.cfg.hidden.length} 本（文件还在原处，只是不显示）</span><button class="btn btn--sm btn--ghost" data-act="unhide">${ic('rotate')} 全部放回</button></div>` : ''}
     ${S.srcs.some((s) => s.kind === 'dir') ? `<p class="src-hint">上次扫描：${S.snapAt ? fmt.rel(S.snapAt) : '还没扫过'} · ${[...S.books.values()].filter((b) => !b.file).length} 本。刷新页面不重扫文件夹，新放进去的 txt 点一次「重新扫描」。</p>` : ''}
     <h4>外观与排序</h4>
     <div class="set-list">
@@ -3824,6 +3891,7 @@ function showSettings() {
   act('pick', () => { Modal.close(); pickFolder(); });
   act('pick-files', () => { Modal.close(); pickFiles(); });
   act('rescan', () => { Modal.close(); scan(); });
+  act('unhide', async () => { S.cfg.hidden = []; Store.schedule(); Modal.close(); Toast.show('已放回书架'); await scan(); });
   $$('[data-src-on]', $('#modal')).forEach((el) => (el.onchange = async () => {
     if (el.dataset.srcOn === DEMO_ROW_ID) {   // 还没加过示例书：勾上就等于点了一次「先读示例」
       if (!el.checked) return;
@@ -4846,7 +4914,7 @@ window.addEventListener('unhandledrejection', (e) => { if (!booted) bootFail(e.r
   $('#search-input').value = ''; S.query = '';
   // 刷新时先照上次的清单画书架（不读目录、不重建索引）；只有清单对不上来源时才真扫一次
   if (!S.srcs.length) renderShelf();
-  else if (restoreSnap(await idb.get(SNAP_KEY))) renderShelf();
+  else if (restoreSnap(await idb.get(SNAP_KEY))) { renderShelf(); scheduleReconcile(); }
   else await scan();
   // 调试/自动化入口：window.Zhijian
   window.Zhijian = { S, Lib, Reader, scan, renderShelf, indexAll, useFilesSource, openDirectory, addDirSource, addFilesSource, loadDemo, saveSrcs, syncPrimary, applyShelfTheme, reset: resetApp };
