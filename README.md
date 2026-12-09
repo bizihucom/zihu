@@ -45,8 +45,7 @@
 
 ## 改造个人在线阅读室
 
-本项目以本地化工具为主，本身不带书籍。如有个人在线阅读书籍的需求，可[![GitHub forks](https://shields.io)](https://github.com/bizihucom/zihu/fork)
-该项目后，，把`book/` 里的示例书换成自己的书。把 txt 丢进 `book/`，在 `book/index.json` 里加一行 `{ "title": "书名", "file": "文件名.txt" }`，然后把顶部的 `v` 加一（版本变了才会重新下载）。注意，不建议上传有版权的作品。
+本项目以本地化工具为主，本身不带书籍。如有个人在线阅读书籍的需求，可[👋Fork](https://txt.bizihu.com/bizihucom/zihu/fork)该项目后，，把`book/` 里的示例书换成自己的书。把 txt 丢进 `book/`，在 `book/index.json` 里加一行 `{ "title": "书名", "file": "文件名.txt" }`，然后把顶部的 `v` 加一（版本变了才会重新下载）。注意，不建议上传有版权的作品。
 
 ## 快捷键
 
