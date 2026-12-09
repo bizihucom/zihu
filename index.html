@@ -945,6 +945,20 @@ html.no-seal.no-text .brand { display: none; }
 .col-lead { margin: 0 0 18px; font-size: 13px; color: var(--muted); }
 
 /* 列表视图 */
+/* 书架分页：一页放不下才出现，安静地待在列表下方 */
+.pager { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 22px 0 4px; }
+.pg-btn {
+  display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 12px; border-radius: var(--r-pill);
+  font: inherit; font-size: 12.5px; letter-spacing: .02em; color: var(--ink-2); cursor: pointer;
+  background: var(--surface); border: 1px solid var(--line);
+  transition: color var(--duration-quick) var(--ease-out), border-color var(--duration-quick) var(--ease-out), background var(--duration-quick) var(--ease-out);
+}
+.pg-btn .ic { width: 14px; height: 14px; }
+.pg-btn:hover:not(:disabled) { color: var(--ink); border-color: var(--muted); }
+.pg-btn:disabled { opacity: .38; cursor: default; }
+.pg-info { margin: 0 6px; font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pg-info b { font-family: var(--font-serif); font-size: 15px; font-weight: 600; color: var(--ink); }
+.pg-sub { margin-left: 8px; opacity: .78; }
 .list { display: flex; flex-direction: column; gap: 2px; }
 .row {
   display: grid; grid-template-columns: 44px minmax(0, 1.3fr) minmax(120px, 1fr) 92px 92px 36px;
@@ -2050,7 +2064,7 @@ s.parentNode.insertBefore(hm, s);
     <span class="sf-lead">纸湖是开源项目（AGPL-3.0），源码与版本更新在</span>
     <span class="sf-lead-sm">AGPL-3.0 · 源码在</span>
     <a href="https://github.com/bizihucom/zihu" target="_blank" rel="noopener noreferrer">github.com/bizihucom/zihu</a>
-    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v1.8.3</a>
+    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v1.8.4</a>
   </footer>
 </div>
 
@@ -2479,7 +2493,7 @@ const IDENT_SHOW = { seal: '印章字', text: '名称与副标题', stats: '头�
 /* ---------- 版本：跟随 GitHub 仓库的最新 tag ---------- */
 const REPO = 'bizihucom/zihu';
 const REPO_URL = 'https://github.com/' + REPO;
-const APP_VER = '1.8.3';   // 离线兜底；发新 tag 时同步这里的数字
+const APP_VER = '1.8.4';   // 离线兜底；发新 tag 时同步这里的数字
 let GH_TAG = '';
 const verText = () => GH_TAG || ('v' + APP_VER);
 const verHref = () => (GH_TAG ? `${REPO_URL}/releases/tag/${GH_TAG}` : `${REPO_URL}/releases`);
@@ -2533,7 +2547,7 @@ const LEGACY_IDENTITY = { seal: '纸', name: '纸间', sub: '本地小说阅读�
 const DEFAULTS = {
   version: 1, app: '纸湖', identity: { ...IDENTITY_DEFAULTS },
   settings: { theme: 'paper', font: 'serif', size: 18, lh: 1.9, ls: 0, pp: 0.9, margin: 2, mode: 'page', anim: 'slide', ttsRate: 1, autoSec: 8, wheel: true, tapZone: true, autoTheme: true },
-  shelf: { view: 'grid', sort: 'recent', filter: 'all', theme: 'auto', skin: 'paper', mode: 'book' },
+  shelf: { view: 'grid', sort: 'recent', filter: 'all', theme: 'auto', skin: 'paper', mode: 'book', perPage: 200 },
   collections: [],
   lastBook: null,
   books: {},
@@ -2575,7 +2589,7 @@ const S = {
   books: new Map(), dir: null, dirName: '', pendingDir: null, writable: false, source: null, files: null,
   srcs: [], srcSeq: 0, filesSaved: true, broken: 0,
   query: '', scanning: false, indexing: false, readTimer: 0, cfgReady: false, modeSeen: null, visits: 0, snapAt: 0,
-  cwd: '', colId: null,
+  cwd: '', colId: null, page: 1, pageKey: '',
   fs: { q: '', seq: 0, status: 'idle', running: false, done: 0, total: 0, hits: 0, skipped: 0, books: new Map(), expanded: new Set() },
 };
 const Store = {
@@ -2858,6 +2872,28 @@ function filteredBooks() {
   };
   return list.sort(sorters[sh.sort] || sorters.recent);
 }
+
+/* ---------- 分页：一页装不下才翻页 ---------- */
+function perPageOf() {
+  const n = parseInt(S.cfg.shelf.perPage, 10);
+  return Math.min(2000, Math.max(10, Number.isFinite(n) && n > 0 ? n : 200));
+}
+function pageSlice(list) {
+  const per = perPageOf();
+  const pages = Math.max(1, Math.ceil(list.length / per));
+  S.page = Math.min(Math.max(1, S.page || 1), pages);
+  return list.slice((S.page - 1) * per, S.page * per);
+}
+function pagerHTML(total) {
+  const per = perPageOf(); if (total <= per) return '';
+  const pages = Math.ceil(total / per), cur = Math.min(Math.max(1, S.page || 1), pages);
+  const btn = (p, label, icon, dis) => `<button class="pg-btn" data-act="page" data-p="${p}"${dis ? ' disabled' : ''}>${ic(icon)}<span>${label}</span></button>`;
+  return `<div class="pager">${btn(cur - 1, '上一页', 'arrow-left', cur <= 1)}<span class="pg-info"><b>${cur}</b> / ${pages}<span class="pg-sub">· 共 ${fmt.num(total)} 本</span></span>${btn(cur + 1, '下一页', 'arrow-right', cur >= pages)}</div>`;
+}
+function gotoPage(p) {
+  S.page = p; renderShelf();
+  const c = $('#content'); if (c) c.scrollTo({ top: 0, behavior: reduceMotion.matches ? 'auto' : 'smooth' });
+}
 function bookMetaText(b) {
   const c = S.cfg.books[b.id] || {}, m = c.meta;
   if (b.broken) return '原始文件已丢失';
@@ -3129,6 +3165,9 @@ function renderShelf() {
   }
   const list = filteredBooks();
   const mode = sh.mode || 'book';
+  // 换模式 / 换排序 / 改关键词 / 改每页本数：回到第一页
+  const pgKey = [mode, sh.view, sh.sort, S.query.trim(), perPageOf()].join('|');
+  if (S.pageKey !== pgKey) { S.pageKey = pgKey; S.page = 1; }
   const last = S.cfg.lastBook && S.books.get(S.cfg.lastBook);
   let html = '';
   html += idxBarHTML();
@@ -3140,13 +3179,16 @@ function renderShelf() {
   else if (mode === 'collection') html += collectionViewHTML(list);
   else if (mode === 'fav') {
     const favList = list.filter((b) => (S.cfg.books[b.id] || {}).favorite);
-    if (favList.length) html += sh.view === 'grid' ? `<div class="grid">${favList.map(cardHTML).join('')}</div>` : listHTML(favList);
+    if (favList.length) html += sh.view === 'grid' ? `<div class="grid">${pageSlice(favList).map(cardHTML).join('')}</div>` : listHTML(pageSlice(favList));
+    if (favList.length) html += pagerHTML(favList.length);
     else html += emptyHTML(S.query.trim() ? '收藏里没有符合条件的书' : '还没有收藏的书', '在书架上点书封右上角的爱心，书就会收到这里。');
   }
   else if (mode === 'bookmark') html += bookmarkViewHTML(); else {
     const fsHtml = fsHTML(true);
+    const paged = pageSlice(list);
     // 先给「书名 / 作者」命中的书，全文检索结果排在其后
-    if (list.length) html += sh.view === 'grid' ? `<div class="grid">${list.map(cardHTML).join('')}</div>` : listHTML(list);
+    if (paged.length) html += sh.view === 'grid' ? `<div class="grid">${paged.map(cardHTML).join('')}</div>` : listHTML(paged);
+    if (list.length) html += pagerHTML(list.length);
     if (fsHtml) html += fsHtml;
     if (!list.length && !fsHtml) html += emptyHTML('没有找到符合条件的书', S.query.trim().length === 1 ? '书名和作者里没有这个字；全文检索请至少输入两个字。' : '换个关键词，或切换筛选条件。');
   }
@@ -3859,6 +3901,8 @@ function showSettings() {
         <select class="field" id="set-theme" style="width:130px;height:34px"><option value="auto">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select></div>
       <div class="set-item">${ic('sort')}<div class="set-item-text"><b>默认排序</b></div>
         <select class="field" id="set-sort" style="width:130px;height:34px">${rows.map((r) => `<option value="${r.k}">${r.n}</option>`).join('')}</select></div>
+      <div class="set-item">${ic('book')}<div class="set-item-text"><b>书架单页书本数</b><span>超过这个数才分页，默认 200</span></div>
+        <input class="field" id="set-per" type="number" min="10" max="2000" step="10" inputmode="numeric" value="${perPageOf()}" style="width:96px;height:34px;text-align:center"></div>
     </div>
     <h4>个性化</h4>
     ${identityHTML()}
@@ -3887,6 +3931,11 @@ function showSettings() {
   }));
   $('#set-theme').onchange = (e) => { sh.theme = e.target.value; Store.schedule(); applyShelfTheme(); };
   $('#set-sort').onchange = (e) => { sh.sort = e.target.value; Store.schedule(); renderShelf(); };
+  $('#set-per').onchange = (e) => {
+    const n = parseInt(e.target.value, 10);
+    sh.perPage = Math.min(2000, Math.max(10, Number.isFinite(n) && n > 0 ? n : 200));
+    e.target.value = sh.perPage; Store.schedule(); S.pageKey = ''; renderShelf();
+  };
   const act = (name, fn) => $$(`[data-act="${name}"]`, $('#modal')).forEach((x) => (x.onclick = fn));
   act('pick', () => { Modal.close(); pickFolder(); });
   act('pick-files', () => { Modal.close(); pickFiles(); });
@@ -4062,7 +4111,7 @@ function sortMenu() {
 function bindShelf() {
   const wrap = $('#wrap');
   wrap.addEventListener('click', (e) => {
-    const act = e.target.closest('[data-act]'); if (act) { const a = act.dataset.act; try { if (a === 'pick') pickFolder(); else if (a === 'pick-files') pickFiles(); else if (a === 'pick-ro') pickReadOnly(); else if (a === 'rescan') scan(); else if (a === 'index-now') indexAll(); else if (a === 'reauth') reauth(); else if (a === 'demo') loadDemo(act); } catch (err) { Toast.show('操作失败：' + (err.message || err.name), { icon: 'info' }); } return; }
+    const act = e.target.closest('[data-act]'); if (act) { const a = act.dataset.act; try { if (a === 'pick') pickFolder(); else if (a === 'pick-files') pickFiles(); else if (a === 'pick-ro') pickReadOnly(); else if (a === 'rescan') scan(); else if (a === 'index-now') indexAll(); else if (a === 'page') gotoPage(+act.dataset.p); else if (a === 'reauth') reauth(); else if (a === 'demo') loadDemo(act); } catch (err) { Toast.show('操作失败：' + (err.message || err.name), { icon: 'info' }); } return; }
     const folder = e.target.closest('[data-folder]'); if (folder) { S.cwd = folder.dataset.folder; renderShelf(); return; }
     const crumb = e.target.closest('[data-crumb]'); if (crumb) { S.cwd = crumb.dataset.crumb || ''; renderShelf(); return; }
     if (e.target.closest('[data-new-collection]')) { openCollectionDialog(null); return; }
@@ -4346,7 +4395,7 @@ const Reader = {
   },
   jump(off, { instant = false } = {}) {
     const R = this; const vp = $('#r-viewport');
-    if (R.mode() === 'scroll') { vp.scrollTo({ top: R.scrollTopFor(off), behavior: 'instant' }); R.offset = R.offsetAtTop(); }
+    if (R.mode() === 'scroll') { vp.scrollTo({ top: off <= 0 ? 0 : Math.max(0, R.scrollTopFor(off)), behavior: 'instant' }); R.offset = R.offsetAtTop(); }
     else { R.page = clamp(R.offsetPage(off), 0, R.pages - 1); R.offset = R.pageStart(R.page); R.applyPage(instant); }
     R.updateUI(); R.savePos();
   },
@@ -4364,14 +4413,24 @@ const Reader = {
   next(auto = false) {
     const R = this; const vp = $('#r-viewport'); R.lastTurn = Date.now();
     if (!auto) R.stopTTS();
-    if (R.mode() === 'scroll') { vp.scrollBy({ top: vp.clientHeight * 0.9, behavior: reduceMotion.matches ? 'instant' : 'smooth' }); return; }
-    if (R.page < R.pages - 1) { R.page++; R.offset = R.pageStart(R.page); R.applyPage(); R.afterTurn(); }
+    if (R.mode() === 'scroll') {
+      // 滚到底了就该翻到下一章，别停在那里不动
+      if (vp.scrollTop + vp.clientHeight < vp.scrollHeight - 4) { vp.scrollBy({ top: vp.clientHeight * 0.9, behavior: reduceMotion.matches ? 'instant' : 'smooth' }); return; }
+      if (R.ci < R.data().chapters.length - 1) { R.loadChapter(R.ci + 1, 0); return; }
+      R.stopAuto(); if (!auto) Toast.show('已经是最后一章了'); R.markFinished(); return;
+    }
+    // 排版取整偶尔会多切出一页空白：别让读者在一个空页上点到发愣，直接翻章
+    if (R.page < R.pages - 1 && R.pageStart(R.page + 1) < R.bodyLen) { R.page++; R.offset = R.pageStart(R.page); R.applyPage(); R.afterTurn(); }
     else if (R.ci < R.data().chapters.length - 1) R.loadChapter(R.ci + 1, 0);
     else { R.stopAuto(); if (!auto) Toast.show('已经是最后一页了'); R.markFinished(); }
   },
   prev() {
     const R = this; const vp = $('#r-viewport'); R.lastTurn = Date.now(); R.stopTTS();
-    if (R.mode() === 'scroll') { vp.scrollBy({ top: -vp.clientHeight * 0.9, behavior: reduceMotion.matches ? 'instant' : 'smooth' }); return; }
+    if (R.mode() === 'scroll') {
+      if (vp.scrollTop > 2) { vp.scrollBy({ top: -vp.clientHeight * 0.9, behavior: reduceMotion.matches ? 'instant' : 'smooth' }); return; }
+      if (R.ci > 0) { R.loadChapter(R.ci - 1, Infinity); return; }
+      Toast.show('已经是第一页了'); return;
+    }
     if (R.page > 0) { R.page--; R.offset = R.pageStart(R.page); R.applyPage(); R.afterTurn(); }
     else if (R.ci > 0) R.loadChapter(R.ci - 1, Infinity);
     else Toast.show('已经是第一页了');
@@ -4917,7 +4976,7 @@ window.addEventListener('unhandledrejection', (e) => { if (!booted) bootFail(e.r
   else if (restoreSnap(await idb.get(SNAP_KEY))) { renderShelf(); scheduleReconcile(); }
   else await scan();
   // 调试/自动化入口：window.Zhijian
-  window.Zhijian = { S, Lib, Reader, scan, renderShelf, indexAll, useFilesSource, openDirectory, addDirSource, addFilesSource, loadDemo, saveSrcs, syncPrimary, applyShelfTheme, reset: resetApp };
+  window.Zhijian = { S, Lib, Reader, scan, renderShelf, indexAll, applySettings, useFilesSource, openDirectory, addDirSource, addFilesSource, loadDemo, saveSrcs, syncPrimary, applyShelfTheme, reset: resetApp };
  } catch (e) {
   if (booted) { console.warn('[纸湖]', e); Toast.show('启动未完成：' + (e.message || e.name || '未知错误'), { icon: 'info' }); }
   else bootFail(e);
