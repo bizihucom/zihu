@@ -2064,7 +2064,7 @@ s.parentNode.insertBefore(hm, s);
     <span class="sf-lead">纸湖是开源项目（AGPL-3.0），源码与版本更新在</span>
     <span class="sf-lead-sm">AGPL-3.0 · 源码在</span>
     <a href="https://github.com/bizihucom/zihu" target="_blank" rel="noopener noreferrer">github.com/bizihucom/zihu</a>
-    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v1.8.8</a>
+    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v1.8.9</a>
   </footer>
 </div>
 
@@ -2493,7 +2493,7 @@ const IDENT_SHOW = { seal: '印章字', text: '名称与副标题', stats: '头�
 /* ---------- 版本：跟随 GitHub 仓库的最新 tag ---------- */
 const REPO = 'bizihucom/zihu';
 const REPO_URL = 'https://github.com/' + REPO;
-const APP_VER = '1.8.8';   // 离线兜底；发新 tag 时同步这里的数字
+const APP_VER = '1.8.9';   // 离线兜底；发新 tag 时同步这里的数字
 let GH_TAG = '';
 const verText = () => GH_TAG || ('v' + APP_VER);
 const verHref = () => (GH_TAG ? `${REPO_URL}/releases/tag/${GH_TAG}` : `${REPO_URL}/releases`);
@@ -2888,7 +2888,7 @@ function pagerHTML(total) {
   const per = perPageOf(); if (total <= per) return '';
   const pages = Math.ceil(total / per), cur = Math.min(Math.max(1, S.page || 1), pages);
   const btn = (p, label, icon, dis) => `<button class="pg-btn" data-act="page" data-p="${p}"${dis ? ' disabled' : ''}>${ic(icon)}<span>${label}</span></button>`;
-  return `<div class="pager">${btn(cur - 1, '上一页', 'arrow-left', cur <= 1)}<span class="pg-info"><b>${cur}</b> / ${pages}<span class="pg-sub">· 共 ${fmt.num(total)} 本</span></span>${btn(cur + 1, '下一页', 'arrow-right', cur >= pages)}</div>`;
+  return `<div class="pager">${btn(cur - 1, '上一页', 'arrow-left', cur <= 1)}<span class="pg-info"><b>${cur}</b> / ${pages}<span class="pg-sub">· 共 ${fmt.num(total)} 项</span></span>${btn(cur + 1, '下一页', 'arrow-right', cur >= pages)}</div>`;
 }
 function gotoPage(p) {
   S.page = p; renderShelf();
@@ -2958,8 +2958,10 @@ function bookmarkViewHTML() {
       ? emptyHTML('书签里没有符合条件的内容', '搜的是书名、章节名和书签摘到的文字，换个词试试。')
       : emptyHTML('还没有书签', '阅读时点顶部的书签图标，或选中文字后选「书签」，就会收到这里。');
   }
+  const totals = new Map();   // 每本书的书签总数（分页后组头仍显示全书数，而不是本页数）
+  for (const e of list) totals.set(e.b.id, (totals.get(e.b.id) || 0) + 1);
   const groups = new Map();
-  for (const e of list) { const g = groups.get(e.b.id); if (g) g.items.push(e.m); else groups.set(e.b.id, { b: e.b, items: [e.m] }); }
+  for (const e of pageSlice(list)) { const g = groups.get(e.b.id); if (g) g.items.push(e.m); else groups.set(e.b.id, { b: e.b, items: [e.m] }); }
   // 章节名里常自带「第9章」，跟前面的章号重复，去掉它只留标题
   const chName = (m) => {
     const t = String(m.title || '').replace(/^[\s\u3000]*第[\s]*[0-9０-９零一二三四五六七八九十百千万两〇○]+[\s]*[章回卷集部篇节话][\s\u3000]*/, '').trim();
@@ -2975,9 +2977,9 @@ function bookmarkViewHTML() {
         <div class="bmk-main"><div class="bmk-h"><span class="bmk-ch">${chName(m)}</span><span class="bmk-at">${fmt.rel(m.at)}</span><button class="bmk-del" aria-label="删除这条书签">${ic('x')}</button></div><div class="bmk-t">${esc(m.excerpt || m.title || '（这处没有摘到文字）')}</div></div>
       </div>`;
     }).join('');
-    return `<div class="bmk-group"><div class="bmk-book"><div class="bmk-book-cover" aria-hidden="true" style="--c:var(--c${cIdx})">${esc(b.title[0] || '书')}</div><div class="bmk-book-title" title="${esc(b.title)}">${esc(b.title)}</div><div class="bmk-book-n">${items.length} 个书签</div></div>${rows}</div>`;
+    return `<div class="bmk-group"><div class="bmk-book"><div class="bmk-book-cover" aria-hidden="true" style="--c:var(--c${cIdx})">${esc(b.title[0] || '书')}</div><div class="bmk-book-title" title="${esc(b.title)}">${esc(b.title)}</div><div class="bmk-book-n">${totals.get(b.id)} 个书签</div></div>${rows}</div>`;
   }).join('');
-  return `<div class="bmk-list">${html}</div>`;
+  return `<div class="bmk-list">${html}</div>` + pagerHTML(list.length);
 }
 function resumeHTML(b) {
   const c = S.cfg.books[b.id] || {}, pct = bookPct(b);
@@ -3166,7 +3168,7 @@ function renderShelf() {
   const list = filteredBooks();
   const mode = sh.mode || 'book';
   // 换模式 / 换排序 / 改关键词 / 改每页本数：回到第一页
-  const pgKey = [mode, sh.view, sh.sort, S.query.trim(), perPageOf()].join('|');
+  const pgKey = [mode, sh.view, sh.sort, S.query.trim(), perPageOf(), S.cwd || '', S.colId || ''].join('|');
   if (S.pageKey !== pgKey) { S.pageKey = pgKey; S.page = 1; }
   const last = S.cfg.lastBook && S.books.get(S.cfg.lastBook);
   let html = '';
@@ -3266,12 +3268,16 @@ function folderViewHTML(list) {
   if (!fArr.length && !files.length) {
     return html + emptyHTML('这里没有符合条件的书', '换个筛选条件，或者回到上一层看看。');
   }
+  // 文件夹和散书合成一条序列按项分页：文件夹在前、散书在后，翻页按整条序列切
+  const items = [...fArr.map(([name, path]) => ({ kind: 'f', name, path })), ...files.map((b) => ({ kind: 'b', b }))];
+  const paged = pageSlice(items);
   if (S.cfg.shelf.view === 'grid') {
-    html += `<div class="grid">${fArr.map(([n, p], i) => folderCardHTML(n, p, i)).join('')}${files.map((b, i) => cardHTML(b, fArr.length + i)).join('')}</div>`;
+    html += `<div class="grid">${paged.map((it, i) => it.kind === 'f' ? folderCardHTML(it.name, it.path, i) : cardHTML(it.b, i)).join('')}</div>`;
   } else {
-    const rows = fArr.map(([n, p], i) => folderRowHTML(n, p, i)).join('') + files.map(rowHTML).join('');
+    const rows = paged.map((it, i) => it.kind === 'f' ? folderRowHTML(it.name, it.path, i) : rowHTML(it.b, i)).join('');
     html += `<div class="row-head"><span></span><span>名称</span><span>进度</span><span>最近阅读</span><span>大小</span><span></span></div><div class="list">${rows}</div>`;
   }
+  if (items.length) html += pagerHTML(items.length);
   return html;
 }
 
@@ -3385,13 +3391,20 @@ function collectionViewHTML(list) {
   const cols = S.cfg.collections || [];
   let html = '';
   if (!cols.length) html += `<p class="col-lead">把散落的书按条件自动归到一起：书名、作者、章节数、正文关键词，随便组合。</p>`;
+  // 「创建合集」也当一个项，跟着分页走：每页都能看到创建入口，不会翻到后面就没了
+  const items = [{ kind: 'new' }, ...cols.map((c) => ({ kind: 'col', c }))];
+  const paged = pageSlice(items);
   if (S.cfg.shelf.view === 'grid') {
-    html += `<div class="grid">${newCollectionHTML(0)}${cols.map((c, i) => collectionCardHTML(c, i + 1)).join('')}</div>`;
+    html += `<div class="grid">${paged.map((it, i) => it.kind === 'new' ? newCollectionHTML(i) : collectionCardHTML(it.c, i)).join('')}</div>`;
   } else {
-    const rows = `<div class="row" data-new-collection tabindex="0" role="button" style="--i:0"><div class="row-cover">${ic('plus')}</div><div style="min-width:0"><div class="row-title">创建合集</div><div class="row-sub">按条件自动归集</div></div><div class="row-prog"></div><div class="row-time"></div><div class="row-size"></div><div class="row-fav"></div></div>`
-      + cols.map((c, i) => { const r = colResult(c); return `<div class="row" data-col="${esc(c.id)}" tabindex="0" role="button" style="--i:${i + 1}"><div class="row-cover" style="--c:var(--c${hashIdx(c.name || '集', 8)})">${esc((c.name || '集')[0])}</div><div style="min-width:0"><div class="row-title">${esc(c.name)}</div><div class="row-sub" data-col-progress="${esc(c.id)}">${r.sig ? r.ids.size + ' 本 · ' + fmt.wan(r.len) : '正在匹配…'}</div></div><div class="row-prog"></div><div class="row-time"></div><div class="row-size">${r.sig ? fmt.wan(r.len) : ''}</div><div class="row-fav"></div></div>`; }).join('');
+    const rows = paged.map((it, i) => {
+      if (it.kind === 'new') return `<div class="row" data-new-collection tabindex="0" role="button" style="--i:${Math.min(i, 20)}"><div class="row-cover">${ic('plus')}</div><div style="min-width:0"><div class="row-title">创建合集</div><div class="row-sub">按条件自动归集</div></div><div class="row-prog"></div><div class="row-time"></div><div class="row-size"></div><div class="row-fav"></div></div>`;
+      const c = it.c, r = colResult(c);
+      return `<div class="row" data-col="${esc(c.id)}" tabindex="0" role="button" style="--i:${Math.min(i, 20)}"><div class="row-cover" style="--c:var(--c${hashIdx(c.name || '集', 8)})">${esc((c.name || '集')[0])}</div><div style="min-width:0"><div class="row-title">${esc(c.name)}</div><div class="row-sub" data-col-progress="${esc(c.id)}">${r.sig ? r.ids.size + ' 本 · ' + fmt.wan(r.len) : '正在匹配…'}</div></div><div class="row-prog"></div><div class="row-time"></div><div class="row-size">${r.sig ? fmt.wan(r.len) : ''}</div><div class="row-fav"></div></div>`;
+    }).join('');
     html += `<div class="row-head"><span></span><span>合集</span><span></span><span></span><span>字数</span><span></span></div><div class="list">${rows}</div>`;
   }
+  html += pagerHTML(items.length);
   return html;
 }
 function collectionDetailHTML() {
@@ -3404,7 +3417,9 @@ function collectionDetailHTML() {
   html += `<div class="banner">${ic('book')}<span><b>${esc(c.name)}</b> · <span data-col-progress="${esc(c.id)}">${r.sig ? `${r.ids.size} 本 · ${fmt.wan(r.len)}` : '正在匹配…'}</span>${conds ? `<br><span style="opacity:.72">${conds}</span>` : ''}</span><div class="spacer"></div><button class="btn btn--sm btn--ghost" data-col-edit="${esc(c.id)}">${ic('settings')} 编辑</button><button class="btn btn--sm btn--ghost btn--danger" data-col-del="${esc(c.id)}">${ic('trash')} 删除</button></div>`;
   if (!r.sig) return html + `<p class="col-lead">正在翻正文，书多的时候要等一会儿…</p>`;
   if (!hit.length) return html + emptyHTML('没有符合条件的书', '改改筛选条件，或者换个筛选。');
-  html += S.cfg.shelf.view === 'grid' ? `<div class="grid">${hit.map(cardHTML).join('')}</div>` : listHTML(hit);
+  const paged = pageSlice(hit);
+  html += S.cfg.shelf.view === 'grid' ? `<div class="grid">${paged.map(cardHTML).join('')}</div>` : listHTML(paged);
+  if (hit.length) html += pagerHTML(hit.length);
   return html;
 }
 /* 创建 / 编辑合集的弹窗 */
@@ -3923,7 +3938,7 @@ function showSettings() {
         <select class="field" id="set-theme" style="width:130px;height:34px"><option value="auto">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select></div>
       <div class="set-item">${ic('sort')}<div class="set-item-text"><b>默认排序</b></div>
         <select class="field" id="set-sort" style="width:130px;height:34px">${rows.map((r) => `<option value="${r.k}">${r.n}</option>`).join('')}</select></div>
-      <div class="set-item">${ic('book')}<div class="set-item-text"><b>书架单页书本数</b><span>超过这个数才分页，默认 200</span></div>
+      <div class="set-item">${ic('book')}<div class="set-item-text"><b>书架单页项数</b><span>各标签通用，超过这个数才分页，默认 200</span></div>
         <input class="field" id="set-per" type="number" min="10" max="2000" step="10" inputmode="numeric" value="${perPageOf()}" style="width:96px;height:34px;text-align:center"></div>
     </div>
     <h4>个性化</h4>
