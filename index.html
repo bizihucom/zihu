@@ -2064,6 +2064,34 @@ html[data-skin="mono"] .segbar button[aria-pressed="true"],
 html[data-skin="mono"][data-mode="dark"] .segbar button[aria-pressed="true"] {
   background: var(--ink); color: var(--bg); box-shadow: none;
 }
+
+/* ---------- 玻璃三件套：滚动边缘渐隐 / 随滚动高光 / 可选折射 ----------
+   只在上下滚动模式生效：分页模式下正文不从栏下穿过，没有可分离、可折射的东西。
+   折射靠 backdrop-filter: url(#...)，目前只有 Chromium 渲染得出来，所以做成开关、默认关闭。 */
+.reader[data-mode="scroll"] .rd-viewport {
+  --rd-fade-t: 0px; --rd-fade-b: 0px;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 var(--rd-fade-t), #000 calc(100% - var(--rd-fade-b)), transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0, #000 var(--rd-fade-t), #000 calc(100% - var(--rd-fade-b)), transparent 100%);
+}
+/* 正文离开栏边时，栏底浮出一条极细的分离线：随滚动渐显，到顶/到底归零 */
+.rd-bar::after {
+  content: ''; position: absolute; left: 0; right: 0; height: 1px; pointer-events: none;
+  background: var(--rd-fg); opacity: var(--rd-spec, 0);
+}
+.rd-bar--top::after { top: calc(100% - 1px); }
+.rd-bar--bottom::after { bottom: calc(100% - 1px); }
+/* 开折射时把底色放透、模糊收到 2px：80% 的底色会把弯折整个盖住，糊到 10px 也只是磨砂塑料。
+   真玻璃的中心是清楚的，弯的只有边框那一圈。黑白皮肤不走这一套，它的语言是纯白纯黑加直角。 */
+html.glass-refract:not([data-skin="mono"]) .rd-bar {
+  background: color-mix(in oklch, var(--rd-bg) 64%, transparent);
+  -webkit-backdrop-filter: url(#lg-top) saturate(180%) blur(2px);
+  backdrop-filter: url(#lg-top) saturate(180%) blur(2px);
+}
+html.glass-refract:not([data-skin="mono"]) .rd-bar--bottom {
+  -webkit-backdrop-filter: url(#lg-bot) saturate(180%) blur(2px);
+  backdrop-filter: url(#lg-bot) saturate(180%) blur(2px);
+}
+
 </style>
 <script>
 var _hmt = _hmt || [];
@@ -2661,7 +2689,7 @@ async function fetchVisits() {
 const LEGACY_IDENTITY = { seal: '纸', name: '纸间', sub: '本地小说阅读器', title: '' };
 const DEFAULTS = {
   version: 1, app: '纸湖', identity: { ...IDENTITY_DEFAULTS },
-  settings: { theme: 'paper', font: 'serif', size: 18, lh: 1.9, ls: 0, pp: 0.9, margin: 2, mode: 'page', anim: 'slide', ttsRate: 1, autoSec: 8, wheel: true, tapZone: true, autoTheme: true },
+  settings: { theme: 'paper', font: 'serif', size: 18, lh: 1.9, ls: 0, pp: 0.9, margin: 2, mode: 'page', anim: 'slide', ttsRate: 1, autoSec: 8, wheel: true, tapZone: true, autoTheme: true, glass: false },
   shelf: { view: 'grid', sort: 'recent', filter: 'all', theme: 'auto', skin: 'paper', mode: 'book', perPage: 200, titleStrip: '【】「」《》', fullWidth: false },
   collections: [],
   lastBook: null,
@@ -4459,7 +4487,87 @@ function applySettings() {
   syncBottomPad();
   r.style.setProperty('--rd-w', (s.w || 0) + 'px');
   r.style.textAlign = 'justify';
+  applyGlass();
 }
+
+/* ---------- 玻璃：位移图与折射滤镜 ---------- */
+const GLASS = {
+  /* url() 能不能进 backdrop-filter：说得支持但渲染不出来的浏览器会整条丢掉声明，所以只当增强 */
+  ok: (() => { try { return CSS.supports('backdrop-filter', 'url(#x)') || CSS.supports('-webkit-backdrop-filter', 'url(#x)'); } catch (e) { return false; } })(),
+  cache: new Map(),
+  /* 圆角矩形的有向距离场 → 位移图：中间不动，边框一圈把背景往外推，越靠边推得越狠。
+     R 通道存 x 位移、G 通道存 y 位移，128 = 不动，这是 feDisplacementMap 的约定 */
+  map(w, h, r) {
+    const key = w + 'x' + h + 'r' + r;
+    const hit = this.cache.get(key); if (hit) return hit;
+    const band = glassBand(w, h);
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    const ctx = cv.getContext('2d');
+    const img = ctx.createImageData(w, h); const px = img.data;
+    const cx = w / 2, cy = h / 2;
+    for (let y = 0; y < h; y++) {
+      const dy = y + 0.5 - cy, ay = Math.abs(dy) - (cy - r);
+      for (let x = 0; x < w; x++) {
+        const dx = x + 0.5 - cx, ax = Math.abs(dx) - (cx - r);
+        let nx = 0, ny = 0, d;
+        if (ax > 0 && ay > 0) { const l = Math.hypot(ax, ay) || 1; nx = Math.sign(dx) * ax / l; ny = Math.sign(dy) * ay / l; d = l - r; }
+        else if (ax > ay) { nx = Math.sign(dx); d = ax - r; }
+        else { ny = Math.sign(dy); d = ay - r; }
+        const u = d < 0 ? Math.max(0, 1 + d / band) : 0;
+        const k = u * u;
+        const o = (y * w + x) * 4;
+        px[o] = 128 + 127 * nx * k; px[o + 1] = 128 + 127 * ny * k; px[o + 2] = 128; px[o + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    const url = cv.toDataURL('image/png');
+    if (this.cache.size > 16) this.cache.delete(this.cache.keys().next().value);
+    this.cache.set(key, url);
+    return url;
+  },
+  paint(id, w, h, r) {
+    const f = document.getElementById(id); if (!f) return;
+    const amp = glassAmp(w, h);
+    f.innerHTML = `<feImage x="0" y="0" width="${w}" height="${h}" preserveAspectRatio="none" href="${this.map(w, h, r)}" result="m"/>`
+      + `<feDisplacementMap in="SourceGraphic" in2="m" scale="${(amp * 2).toFixed(1)}" xChannelSelector="R" yChannelSelector="G"/>`;
+  },
+  sync() {
+    if (!document.documentElement.classList.contains('glass-refract')) return;
+    const rd = $('#reader'); if (!rd) return;
+    for (const [id, sel] of [['lg-top', '.rd-bar--top'], ['lg-bot', '.rd-bar--bottom']]) {
+      const el = $(sel, rd); if (!el) continue;
+      const b = el.getBoundingClientRect();
+      const w = Math.round(b.width), h = Math.round(b.height);
+      if (w < 2 || h < 2) continue;
+      const r = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0;
+      this.paint(id, w, h, Math.min(r, h / 2));
+    }
+  },
+};
+const glassBand = (w, h) => Math.max(9, Math.min(18, Math.round(Math.min(w, h) * 0.28)));
+const glassAmp = (w, h) => Math.max(5, Math.min(12, Math.round(Math.min(w, h) * 0.22)));
+function applyGlass() {
+  const on = !!S.cfg.settings.glass && GLASS.ok;
+  document.documentElement.classList.toggle('glass-refract', on);
+  if (on) requestAnimationFrame(() => GLASS.sync());
+}
+/* 滚动边缘：渐隐深度与栏底分离线都按「离两端还有多远」算，到顶 / 到底归零 */
+let edgeRaf = 0;
+function paintScrollEdges() {
+  edgeRaf = 0;
+  const rd = $('#reader'); if (!rd) return;
+  const vp = $('.rd-viewport', rd); if (!vp) return;
+  if (rd.dataset.mode !== 'scroll') return;
+  const max = Math.max(0, vp.scrollHeight - vp.clientHeight);
+  const t = clamp(vp.scrollTop, 0, 40) / 40, b = clamp(max - vp.scrollTop, 0, 40) / 40;
+  const barT = $('.rd-bar--top', rd), barB = $('.rd-bar--bottom', rd);
+  vp.style.setProperty('--rd-fade-t', (t * ((barT ? barT.offsetHeight : 52) + 22)).toFixed(1) + 'px');
+  vp.style.setProperty('--rd-fade-b', (b * ((barB ? barB.offsetHeight : 96) + 14)).toFixed(1) + 'px');
+  if (barT) barT.style.setProperty('--rd-spec', (t * 0.26).toFixed(3));
+  if (barB) barB.style.setProperty('--rd-spec', (b * 0.26).toFixed(3));
+}
+const queueEdges = () => { if (!edgeRaf) edgeRaf = requestAnimationFrame(paintScrollEdges); };
+window.addEventListener('resize', () => { queueEdges(); if (GLASS.ok) GLASS.sync(); });
 /* 下边距要跟着底栏实际高度走，手机上底栏更高也不会压住最后一行；b 是底栏以上的留白 */
 function syncBottomPad() {
   const el = $('#reader'); if (!el) return;
@@ -4552,9 +4660,10 @@ const Reader = {
     const R = this; const flow = $('#r-flow'); const vp = $('#r-viewport');
     R.gap = parseFloat(getComputedStyle(flow).columnGap) || 0; R.pw = flow.clientWidth; R.step = R.pw + R.gap;
     flow.style.setProperty('--rd-pw', R.pw + 'px');
-    if (R.mode() === 'scroll') { const sh = flow.scrollHeight + parseFloat(getComputedStyle(vp).paddingTop) + parseFloat(getComputedStyle(vp).paddingBottom); R.pages = Math.max(1, Math.ceil((sh - vp.clientHeight + 1) / Math.max(1, vp.clientHeight * 0.9)) + 1); return; }
+    if (R.mode() === 'scroll') { const sh = flow.scrollHeight + parseFloat(getComputedStyle(vp).paddingTop) + parseFloat(getComputedStyle(vp).paddingBottom); R.pages = Math.max(1, Math.ceil((sh - vp.clientHeight + 1) / Math.max(1, vp.clientHeight * 0.9)) + 1); requestAnimationFrame(() => { queueEdges(); GLASS.sync(); }); return; }
     let pages = Math.round((flow.scrollWidth + R.gap) / R.step);
     pages = Math.max(pages, R.offsetPage(R.bodyLen) + 1, 1); R.pages = pages;
+    requestAnimationFrame(() => { queueEdges(); GLASS.sync(); });
   },
   resize() {
     const R = this; if (!R.isOpen || !R.paras.length) return;
@@ -4928,6 +5037,7 @@ const Reader = {
         ${s.margin === 3 ? `<div class="m4">${slider('m-t', '上', 0, 120, 2, m4.t, (v) => v, 'px')}${slider('m-b', '下', 0, 120, 2, m4.b, (v) => v, 'px')}${slider('m-l', '左', 0, 200, 2, m4.l, (v) => v, 'px')}${slider('m-r', '右', 0, 200, 2, m4.r, (v) => v, 'px')}</div>` : ''}
         ${seg('mode', [{ v: 'page', n: '左右分页' }, { v: 'scroll', n: '上下滚动' }], s.mode)}
         ${toggle('anim', '翻页过渡动画', s.anim === 'slide', '关闭后翻页更干脆')}
+        ${toggle('glass', '玻璃折射', s.glass && GLASS.ok, GLASS.ok ? '栏边把掠过的一行字弯一下，仅上下滚动时看得到' : '这台浏览器不支持，开了也不会生效')}
         ${MOBILE ? '' : toggle('wheel', '鼠标滚轮翻页', s.wheel)}${toggle('tap', '点击两侧翻页', s.tapZone, '中间区域显示/隐藏工具栏')}</div>
       <div class="set-group"><h4>${ic('headphones')} 朗读</h4>${slider('rate', '语速', 0.5, 2, 0.1, s.ttsRate, (v) => (+v).toFixed(1), '×')}
         <div class="set-row"><label>音色</label><select class="field" id="voice" style="height:32px;font-size:12px"></select></div>
@@ -4960,6 +5070,7 @@ const Reader = {
     bindSeg('mode', (v) => { s.mode = v; upd(); }); bindSeg('sleep', (v) => { R.setSleep(+v); R.renderSettings(); });
     const bindToggle = (id, fn) => { const b = $('#' + id); if (!b) return; b.addEventListener('click', () => { b.classList.add('is-init'); const on = b.dataset.on !== 'true'; b.dataset.on = on; fn(on); }); };
     bindToggle('anim', (on) => { s.anim = on ? 'slide' : 'none'; applySettings(); Store.schedule(); }); bindToggle('wheel', (on) => { s.wheel = on; Store.schedule(); }); bindToggle('tap', (on) => { s.tapZone = on; Store.schedule(); });
+    bindToggle('glass', (on) => { s.glass = on; applyGlass(); Store.schedule(); });
     const voices = ('speechSynthesis' in window) ? speechSynthesis.getVoices() : [];
     const sel = $('#voice'); sel.innerHTML = `<option value="">自动（中文）</option>` + voices.map((v) => `<option value="${esc(v.name)}" ${v.name === s.ttsVoice ? 'selected' : ''}>${esc(v.name.replace(/Microsoft |Google /, ''))} · ${esc(v.lang)}</option>`).join('');
     sel.addEventListener('change', () => { s.ttsVoice = sel.value; Store.schedule(); if (R.tts.active) R.startTTS(); });
@@ -5066,6 +5177,7 @@ const Reader = {
     }, { passive: false });
     let scrollT = 0;
     vp.addEventListener('scroll', () => { if (R.mode() !== 'scroll' || !R.paras.length) return; clearTimeout(scrollT); scrollT = setTimeout(() => { const max = vp.scrollHeight - vp.clientHeight; R.page = max > 0 ? Math.round(vp.scrollTop / max * (R.pages - 1)) : 0; R.offset = R.offsetAtTop(); R.updateUI(); R.savePos(); }, 120); });
+    vp.addEventListener('scroll', queueEdges, { passive: true });
     // 划选
     document.addEventListener('selectionchange', () => { if (!R.isOpen || R.panel) return; clearTimeout(R.selTimer); R.selTimer = setTimeout(() => { if (R.drag && R.drag.moved) return; const sel = getSelection(); if (!sel || sel.isCollapsed || !sel.rangeCount || !vp.contains(sel.getRangeAt(0).commonAncestorContainer)) { R.hideSel(); return; } R.showSel(); }, 220); });
     // 键盘
@@ -5189,5 +5301,12 @@ window.addEventListener('unhandledrejection', (e) => { if (!booted) bootFail(e.r
 })();
 })();
 </script>
+<!-- 折射滤镜：位移图由 GLASS.map() 现算后填进 feImage，所以这里只留空壳 -->
+<svg width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute;left:-9999px;top:0">
+  <defs>
+    <filter id="lg-top" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"></filter>
+    <filter id="lg-bot" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"></filter>
+  </defs>
+</svg>
 </body>
 </html>
