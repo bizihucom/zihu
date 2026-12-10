@@ -2739,7 +2739,7 @@ const DEFAULT_MODE = (() => {
 })();
 const DEFAULTS = {
   version: 1, app: '纸湖', identity: { ...IDENTITY_DEFAULTS },
-  settings: { theme: 'paper', font: 'serif', size: 18, lh: 1.9, ls: 0, pp: 0.9, margin: 2, mode: DEFAULT_MODE, anim: 'slide', ttsRate: 1, autoSec: 8, wheel: true, tapZone: true, autoTheme: true, glass: false, twoCol: false, rule: false, ruleStyle: 'solid', ruleW: 1, ruleDash: 6, ruleGap: 6, ruleAlpha: 0.18, ruleOff: 6 },
+  settings: { theme: 'paper', font: 'serif', size: 18, lh: 1.9, ls: 0, pp: 0.9, margin: 2, mode: DEFAULT_MODE, anim: 'slide', ttsRate: 1, autoSec: 8, wheel: true, tapZone: true, autoTheme: true, glass: false, twoCol: false, rule: false, ruleStyle: 'solid', ruleW: 1, ruleDash: 6, ruleGap: 6, ruleAlpha: 0.18, ruleOff: -6, ruleOffVer: 2 },
   shelf: { view: 'grid', sort: 'recent', filter: 'all', theme: 'auto', skin: 'paper', mode: 'book', perPage: 200, titleStrip: '【】「」《》', fullWidth: false },
   collections: [],
   lastBook: null,
@@ -2819,7 +2819,13 @@ function mergeCfg(saved) {
   const shelf = { ...DEFAULTS.shelf, ...(c.shelf || {}) };
   // 收藏从筛选项升级成独立模式：老配置里存着 filter:'fav' 的直接搬过去
   if (shelf.filter === 'fav') { shelf.filter = 'all'; shelf.mode = 'fav'; }
-  return { ...DEFAULTS, ...c, app: DEFAULTS.app, identity, settings: { ...DEFAULTS.settings, ...(c.settings || {}) }, shelf, books: c.books || {}, collections: Array.isArray(c.collections) ? c.collections : [], hidden: Array.isArray(c.hidden) ? c.hidden : [] };
+  const settings = { ...DEFAULTS.settings, ...(c.settings || {}) };
+  // 行线偏移从「0 起往上」改成「0 贴行底、正数往下」：老存档的数值取反，线看上去还是原来的位置
+  if (settings.ruleOffVer !== 2) {
+    if (c.settings && typeof c.settings.ruleOff === 'number') settings.ruleOff = -c.settings.ruleOff;
+    settings.ruleOffVer = 2;
+  }
+  return { ...DEFAULTS, ...c, app: DEFAULTS.app, identity, settings, shelf, books: c.books || {}, collections: Array.isArray(c.collections) ? c.collections : [], hidden: Array.isArray(c.hidden) ? c.hidden : [] };
 }
 async function loadConfig() { S.cfg = mergeCfg(await Store.load()); S.cfgReady = true; applyBrand(); }
 const bookCfg = (id) => (S.cfg.books[id] ||= { addedAt: Date.now() });
@@ -5144,7 +5150,8 @@ const Reader = {
         ${toggle('rule', '每行文字下画线', s.rule, '段与段之间留白不画，线始终贴着文字行，像稿纸')}
         ${s.rule ? `<div class="set-row"><label>线型</label><div class="seg" id="ruleStyle">${[{ v: 'solid', n: '实线' }, { v: 'dash', n: '虚线' }].map((o) => `<button data-v="${o.v}" aria-pressed="${o.v === (s.ruleStyle || 'solid')}">${o.n}</button>`).join('')}</div></div>
         ${slider('ruleW', '粗细', 1, 3, 1, s.ruleW, (v) => v, 'px')}
-        ${slider('ruleOff', '上下偏移', 0, 20, 1, s.ruleOff, (v) => v, 'px')}
+        ${slider('ruleOff', '上下偏移', -24, 24, 1, s.ruleOff, ruleOffLabel, '')}
+        <div class="panel-tip">0 是贴着行底；往左是往字那边靠，往右是朝下一行走。行距窄时，数值调大就会贴到下一行的字上。</div>
         ${slider('ruleAlpha', '透明度', 5, 60, 1, Math.round(s.ruleAlpha * 100), (v) => v, '%')}
         ${s.ruleStyle === 'dash' ? slider('ruleDash', '虚线段长', 2, 20, 1, s.ruleDash, (v) => v, 'px') + slider('ruleGap', '间隔长度', 2, 20, 1, s.ruleGap, (v) => v, 'px') : ''}` : ''}</div>
       <div class="set-group"><h4>${ic('move-h')} 版心与翻页</h4><div class="set-row"><label>页边距</label><div class="seg" id="margin">${[...MARGIN_NAMES, '自定义'].map((n, i) => `<button data-v="${i}" aria-pressed="${i === s.margin}">${n}</button>`).join('')}</div></div>
@@ -5161,7 +5168,7 @@ const Reader = {
       <div class="set-group"><h4>${ic('timer')} 定时暂停</h4>${seg('sleep', [0, 10, 20, 30, 45, 60].map((m) => ({ v: m, n: m ? m + ' 分钟' : '关闭' })), R.sleepTimer ? -1 : 0)}${R.sleepTimer ? '<div class="panel-tip">定时已开启，到点会自动停下。</div>' : ''}</div>
       <div class="set-group"><h4>更多</h4><div class="set-row" style="flex-wrap:wrap;gap:8px"><button class="btn btn--sm" data-m="fs">${ic('maximize')} 全屏</button><button class="btn btn--sm" data-m="keys">${ic('keyboard')} 快捷键</button><button class="btn btn--sm" data-m="detail">${ic('info')} 详情</button><button class="btn btn--sm" data-m="done">${ic('check')} 标为读完</button><button class="btn btn--sm btn--danger" data-m="clear">${ic('rotate')} 从头读</button></div></div>`;
     const upd = () => R.applySettingChange(true);
-    const bindSlider = (id, fn) => { const el = $('#' + id); if (!el) return; setRangeFill(el); el.addEventListener('input', () => { setRangeFill(el); $('#' + id + '-v').textContent = (id === 'lh' ? (+el.value).toFixed(2) : id === 'pp' ? (+el.value).toFixed(1) + 'em' : id === 'ls' ? Math.round(el.value * 100) : id === 'rate' ? (+el.value).toFixed(1) + '×' : id === 'ruleAlpha' ? el.value + '%' : el.value + (id === 'auto' ? ' 秒' : 'px')); fn(+el.value); }); };
+    const bindSlider = (id, fn) => { const el = $('#' + id); if (!el) return; setRangeFill(el); el.addEventListener('input', () => { setRangeFill(el); $('#' + id + '-v').textContent = (id === 'lh' ? (+el.value).toFixed(2) : id === 'pp' ? (+el.value).toFixed(1) + 'em' : id === 'ls' ? Math.round(el.value * 100) : id === 'rate' ? (+el.value).toFixed(1) + '×' : id === 'ruleAlpha' ? el.value + '%' : id === 'ruleOff' ? ruleOffLabel(el.value) : el.value + (id === 'auto' ? ' 秒' : 'px')); fn(+el.value); }); };
     bindSlider('sz', (v) => { s.size = v; upd(); }); bindSlider('lh', (v) => { s.lh = v; upd(); }); bindSlider('pp', (v) => { s.pp = v; upd(); }); bindSlider('ls', (v) => { s.ls = v; upd(); }); bindSlider('rate', (v) => { s.ttsRate = v; Store.schedule(); if (R.tts.active) R.startTTS(); }); bindSlider('auto', (v) => { s.autoSec = v; Store.schedule(); if (R.autoTimer) R.startAuto(); });
     $('#sz-minus').onclick = () => { s.size = clamp(s.size - 1, 13, 32); R.renderSettings(); upd(); }; $('#sz-plus').onclick = () => { s.size = clamp(s.size + 1, 13, 32); R.renderSettings(); upd(); };
     $$('.sw', body).forEach((b) => b.addEventListener('click', () => { s.theme = b.dataset.th; s.autoTheme = false; applySettings(); Store.schedule(); R.renderSettings(); }));
