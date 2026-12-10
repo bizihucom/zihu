@@ -2179,7 +2179,7 @@ s.parentNode.insertBefore(hm, s);
     <span class="sf-lead">纸湖是开源项目（AGPL-3.0），源码与版本更新在</span>
     <span class="sf-lead-sm">AGPL-3.0 · 源码在</span>
     <a href="https://github.com/bizihucom/zihu" target="_blank" rel="noopener noreferrer">github.com/bizihucom/zihu</a>
-    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v1.9.4</a>
+    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v1.9.5</a>
   </footer>
 </div>
 
@@ -2608,7 +2608,7 @@ const IDENT_SHOW = { seal: '印章字', text: '名称与副标题', stats: '头�
 /* ---------- 版本：跟随 GitHub 仓库的最新 tag ---------- */
 const REPO = 'bizihucom/zihu';
 const REPO_URL = 'https://github.com/' + REPO;
-const APP_VER = '1.9.4';   // 离线兜底；发新 tag 时同步这里的数字
+const APP_VER = '1.9.5';   // 离线兜底；发新 tag 时同步这里的数字
 let GH_TAG = '';
 const verText = () => GH_TAG || ('v' + APP_VER);
 const verHref = () => (GH_TAG ? `${REPO_URL}/releases/tag/${GH_TAG}` : `${REPO_URL}/releases`);
@@ -4809,7 +4809,13 @@ const Reader = {
     const li = (kind, m, i) => `<li><button data-kind="${kind}" data-i="${i}"><div class="bm-h">${ic(kind === 'bm' ? 'bookmark' : 'quote')} 第 ${m.c + 1} 章 · ${esc(chs[m.c] ? chs[m.c].title : m.title || '')}<span style="margin-left:auto">${fmt.rel(m.at)}</span></div><div class="bm-t">${esc(m.text || m.excerpt || '')}</div></button><button class="bm-del" data-del="${kind}:${i}" aria-label="删除">${ic('x')}</button></li>`;
     const bms = c.bookmarks || [], exs = c.excerpts || [];
     body.innerHTML = (bms.length ? `<div class="bm-group">书签</div><ul class="bm">${bms.map((m, i) => li('bm', m, i)).join('')}</ul>` : '') + (exs.length ? `<div class="bm-group">书摘</div><ul class="bm">${exs.map((m, i) => li('ex', m, i)).join('')}</ul>` : '') || `<div class="panel-empty">${ic('bookmark')}还没有书签或书摘<p>点击顶部书签图标，或在阅读时划选文字添加书摘</p></div>`;
-    $$('button[data-kind]', body).forEach((b) => b.addEventListener('click', () => { const m = (b.dataset.kind === 'bm' ? bms : exs)[+b.dataset.i]; if (m.c === R.ci) R.jump(m.o); else R.loadChapter(m.c, m.o); }));
+    $$('button[data-kind]', body).forEach((b) => b.addEventListener('click', () => {
+      const m = (b.dataset.kind === 'bm' ? bms : exs)[+b.dataset.i]; if (!m) return;
+      if (m.c === R.ci) R.jump(m.o); else R.loadChapter(m.c, m.o);
+      // 窄屏下面板占 92vw，整屏都被它盖住：不关掉的话跳转发生在背后，看起来就是「点了没反应」。
+      // 目录那边早就有这一步（MOBILE 才关），书签这边漏了。
+      if (MOBILE || innerWidth <= 700) R.closePanels();
+    }));
     $$('[data-del]', body).forEach((b) => b.addEventListener('click', () => { const [k, i] = b.dataset.del.split(':'); if (k === 'bm') bms.splice(+i, 1); else exs.splice(+i, 1); Store.schedule(); R.renderMarks(); R.updateUI(); }));
   },
 
