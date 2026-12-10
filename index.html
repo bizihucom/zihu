@@ -1226,12 +1226,12 @@ html[data-wide] .wrap { max-width: none; }
 [data-theme="black"]  { --rd-bg: oklch(0.13 0 0); --rd-fg: oklch(0.78 0 0); --rd-muted: oklch(0.56 0 0); --rd-line: oklch(0.24 0 0); --rd-panel-bg: oklch(0.11 0 0); --rd-btn-bg: oklch(0.2 0 0); --rd-accent: oklch(0.7 0.14 35); color-scheme: dark; }
 /* 补色：月白补冷调浅色（现有浅色全是暖调），松烟与沉香补有色相的深色（现有深色只有蓝灰与无彩）。对比度对齐现有主题区间。 */
 [data-theme="moonwhite"] { --rd-bg: oklch(0.962 0.006 250); --rd-fg: oklch(0.3 0.018 250); --rd-muted: oklch(0.6 0.018 250); --rd-line: oklch(0.9 0.008 250); --rd-panel-bg: oklch(0.945 0.007 250); --rd-btn-bg: oklch(0.91 0.009 250); --rd-accent: oklch(0.56 0.17 32); color-scheme: light; }
-[data-theme="songyan"]   { --rd-bg: oklch(0.245 0.022 155); --rd-fg: oklch(0.86 0.014 140); --rd-muted: oklch(0.63 0.018 140); --rd-line: oklch(0.35 0.022 155); --rd-panel-bg: oklch(0.21 0.022 155); --rd-btn-bg: oklch(0.295 0.022 155); --rd-accent: oklch(0.76 0.13 40); color-scheme: dark; }
+[data-theme="songyan"]   { --rd-bg: oklch(0.245 0.022 155); --rd-fg: oklch(0.86 0.014 140); --rd-muted: oklch(0.63 0.018 140); --rd-line: oklch(0.35 0.022 155); --rd-panel-bg: oklch(0.21 0.022 155); --rd-btn-bg: oklch(0.295 0.022 155); --rd-accent: oklch(0.82 0.08 150); color-scheme: dark; }
 [data-theme="chenxiang"] { --rd-bg: oklch(0.25 0.016 55); --rd-fg: oklch(0.87 0.014 75); --rd-muted: oklch(0.64 0.018 68); --rd-line: oklch(0.355 0.016 55); --rd-panel-bg: oklch(0.215 0.016 55); --rd-btn-bg: oklch(0.3 0.016 55); --rd-accent: oklch(0.78 0.115 68); color-scheme: dark; }
 /* 皮肤专属纸色：只在对应皮肤下出现在「背景」里（JS 侧按 THEMES.skin 过滤）。
    苹果取系统中性色（纯白 / systemGray6），黑白取纯白纯黑，去掉一切色相。 */
 [data-theme="apple-white"] { --rd-bg: #ffffff; --rd-fg: #1d1d1f; --rd-muted: #8e8e93; --rd-line: #e5e5ea; --rd-panel-bg: #f7f7f9; --rd-btn-bg: #ececf0; --rd-accent: #007aff; color-scheme: light; }
-[data-theme="apple-slate"] { --rd-bg: #1c1c1e; --rd-fg: #e8e8ed; --rd-muted: #8e8e93; --rd-line: #38383a; --rd-panel-bg: #2c2c2e; --rd-btn-bg: #3a3a3c; --rd-accent: #0a84ff; color-scheme: dark; }
+[data-theme="apple-slate"] { --rd-bg: #1c1c1e; --rd-fg: #e8e8ed; --rd-muted: #8e8e93; --rd-line: #38383a; --rd-panel-bg: #2c2c2e; --rd-btn-bg: #3a3a3c; --rd-accent: #6f8fae; color-scheme: dark; }
 [data-theme="mono-white"]  { --rd-bg: #ffffff; --rd-fg: #111111; --rd-muted: #767676; --rd-line: #e2e2e2; --rd-panel-bg: #fafafa; --rd-btn-bg: #f0f0f0; --rd-accent: #111111; color-scheme: light; }
 [data-theme="mono-black"]  { --rd-bg: #000000; --rd-fg: #ededed; --rd-muted: #8a8a8a; --rd-line: #262626; --rd-panel-bg: #0c0c0c; --rd-btn-bg: #1a1a1a; --rd-accent: #ffffff; color-scheme: dark; }
 .reader, .rd-skin { --rd-accent-soft: color-mix(in oklch, var(--rd-accent) 14%, transparent); }
@@ -1282,6 +1282,8 @@ html[data-wide] .wrap { max-width: none; }
 .rd-flow.no-anim, .reader[data-anim="none"] .rd-flow { transition: none; }
 .reader[data-mode="scroll"] .rd-flow { height: auto; column-width: auto; column-gap: normal; columns: auto; transform: none !important; transition: none; }
 .rd-flow p { margin: 0 0 var(--rd-pp); text-indent: 2em; orphans: 2; widows: 2; }
+/* 正文文字透明度：与纸张底色混合而非配透明，这样开行线时不会透出底线、换纸色也自动跟着变 */
+.reader[data-text-alpha] .rd-flow { color: color-mix(in oklch, var(--rd-fg) calc(var(--rd-text-alpha) * 1%), var(--rd-bg)); }
 /* 行线：只画在段落内部，段与段之间的留白不画——所以线永远跟文字行对齐，不会被段距顶歪。
    跨列时靠 box-decoration-break: clone 让每个片段从自己头顶重新数行，第二列不会沿用上一列的相位 */
 .reader[data-rule="1"] .rd-flow p {
@@ -2739,7 +2741,7 @@ const DEFAULT_MODE = (() => {
 })();
 const DEFAULTS = {
   version: 1, app: '纸湖', identity: { ...IDENTITY_DEFAULTS },
-  settings: { theme: 'paper', font: 'serif', size: 18, lh: 1.9, ls: 0, pp: 0.9, margin: 2, mode: DEFAULT_MODE, anim: 'slide', ttsRate: 1, autoSec: 8, wheel: true, tapZone: true, autoTheme: true, glass: false, twoCol: false, rule: false, ruleStyle: 'solid', ruleW: 1, ruleDash: 6, ruleGap: 6, ruleAlpha: 0.18, ruleOff: -6, ruleOffVer: 2 },
+  settings: { theme: 'paper', font: 'serif', size: 18, lh: 1.9, ls: 0, pp: 0.9, margin: 2, mode: DEFAULT_MODE, anim: 'slide', ttsRate: 1, autoSec: 8, wheel: true, tapZone: true, autoTheme: true, glass: false, twoCol: false, rule: false, ruleStyle: 'solid', ruleW: 1, ruleDash: 6, ruleGap: 6, ruleAlpha: 0.18, ruleOff: -6, ruleOffVer: 2, textAlpha: 100 },
   shelf: { view: 'grid', sort: 'recent', filter: 'all', theme: 'auto', skin: 'paper', mode: 'book', perPage: 200, titleStrip: '【】「」《》', fullWidth: false },
   collections: [],
   lastBook: null,
@@ -4533,6 +4535,7 @@ function applySettings() {
   r.dataset.theme = s.theme; r.dataset.mode = s.mode; r.dataset.anim = s.anim;
   r.style.setProperty('--rd-size', s.size + 'px'); r.style.setProperty('--rd-lh', s.lh); r.style.setProperty('--rd-ls', s.ls + 'em'); r.style.setProperty('--rd-pp', s.pp + 'em');
   r.style.setProperty('--rd-font', fontFamilyOf(s.font));
+  r.dataset.textAlpha = s.textAlpha < 100 ? '1' : '0'; r.style.setProperty('--rd-text-alpha', s.textAlpha);
   // 页边距：三档随屏幕宽度换一套数值；自定义则用滑杆给的绝对像素
   const m4 = m4Now();
   const lr = s.margin === 3 ? [m4.l, m4.r] : [marginLR(s.margin), marginLR(s.margin)];
@@ -5145,7 +5148,8 @@ const Reader = {
         <div class="set-row" style="margin-top:10px"><button class="stepbtn" id="sz-minus">${ic('minus')}</button>${slider('sz', '字号', 13, 32, 1, s.size, (v) => v, 'px')}<button class="stepbtn" id="sz-plus">${ic('plus')}</button></div>
         ${slider('lh', '行距', 1.3, 2.6, 0.05, s.lh, (v) => (+v).toFixed(2), '')}
         ${slider('pp', '段距', 0, 2, 0.1, s.pp, (v) => (+v).toFixed(1), 'em')}
-        ${slider('ls', '字距', 0, 0.2, 0.01, s.ls, (v) => Math.round(v * 100), '')}</div>
+        ${slider('ls', '字距', 0, 0.2, 0.01, s.ls, (v) => Math.round(v * 100), '')}
+        ${slider('textAlpha', '文字透明度', 20, 100, 5, s.textAlpha, (v) => v + '%', '')}</div>
       <div class="set-group"><h4>${ic('align')} 行线美化</h4>
         ${toggle('rule', '每行文字下画线', s.rule, '段与段之间留白不画，线始终贴着文字行，像稿纸')}
         ${s.rule ? `<div class="set-row"><label>线型</label><div class="seg" id="ruleStyle">${[{ v: 'solid', n: '实线' }, { v: 'dash', n: '虚线' }].map((o) => `<button data-v="${o.v}" aria-pressed="${o.v === (s.ruleStyle || 'solid')}">${o.n}</button>`).join('')}</div></div>
@@ -5168,8 +5172,8 @@ const Reader = {
       <div class="set-group"><h4>${ic('timer')} 定时暂停</h4>${seg('sleep', [0, 10, 20, 30, 45, 60].map((m) => ({ v: m, n: m ? m + ' 分钟' : '关闭' })), R.sleepTimer ? -1 : 0)}${R.sleepTimer ? '<div class="panel-tip">定时已开启，到点会自动停下。</div>' : ''}</div>
       <div class="set-group"><h4>更多</h4><div class="set-row" style="flex-wrap:wrap;gap:8px"><button class="btn btn--sm" data-m="fs">${ic('maximize')} 全屏</button><button class="btn btn--sm" data-m="keys">${ic('keyboard')} 快捷键</button><button class="btn btn--sm" data-m="detail">${ic('info')} 详情</button><button class="btn btn--sm" data-m="done">${ic('check')} 标为读完</button><button class="btn btn--sm btn--danger" data-m="clear">${ic('rotate')} 从头读</button></div></div>`;
     const upd = () => R.applySettingChange(true);
-    const bindSlider = (id, fn) => { const el = $('#' + id); if (!el) return; setRangeFill(el); el.addEventListener('input', () => { setRangeFill(el); $('#' + id + '-v').textContent = (id === 'lh' ? (+el.value).toFixed(2) : id === 'pp' ? (+el.value).toFixed(1) + 'em' : id === 'ls' ? Math.round(el.value * 100) : id === 'rate' ? (+el.value).toFixed(1) + '×' : id === 'ruleAlpha' ? el.value + '%' : id === 'ruleOff' ? ruleOffLabel(el.value) : el.value + (id === 'auto' ? ' 秒' : 'px')); fn(+el.value); }); };
-    bindSlider('sz', (v) => { s.size = v; upd(); }); bindSlider('lh', (v) => { s.lh = v; upd(); }); bindSlider('pp', (v) => { s.pp = v; upd(); }); bindSlider('ls', (v) => { s.ls = v; upd(); }); bindSlider('rate', (v) => { s.ttsRate = v; Store.schedule(); if (R.tts.active) R.startTTS(); }); bindSlider('auto', (v) => { s.autoSec = v; Store.schedule(); if (R.autoTimer) R.startAuto(); });
+    const bindSlider = (id, fn) => { const el = $('#' + id); if (!el) return; setRangeFill(el); el.addEventListener('input', () => { setRangeFill(el); $('#' + id + '-v').textContent = (id === 'lh' ? (+el.value).toFixed(2) : id === 'pp' ? (+el.value).toFixed(1) + 'em' : id === 'ls' ? Math.round(el.value * 100) : id === 'rate' ? (+el.value).toFixed(1) + '×' : id === 'ruleAlpha' ? el.value + '%' : id === 'ruleOff' ? ruleOffLabel(el.value) : id === 'textAlpha' ? el.value + '%' : el.value + (id === 'auto' ? ' 秒' : 'px')); fn(+el.value); }); };
+    bindSlider('sz', (v) => { s.size = v; upd(); }); bindSlider('lh', (v) => { s.lh = v; upd(); }); bindSlider('pp', (v) => { s.pp = v; upd(); }); bindSlider('ls', (v) => { s.ls = v; upd(); }); bindSlider('textAlpha', (v) => { s.textAlpha = v; upd(); }); bindSlider('rate', (v) => { s.ttsRate = v; Store.schedule(); if (R.tts.active) R.startTTS(); }); bindSlider('auto', (v) => { s.autoSec = v; Store.schedule(); if (R.autoTimer) R.startAuto(); });
     $('#sz-minus').onclick = () => { s.size = clamp(s.size - 1, 13, 32); R.renderSettings(); upd(); }; $('#sz-plus').onclick = () => { s.size = clamp(s.size + 1, 13, 32); R.renderSettings(); upd(); };
     $$('.sw', body).forEach((b) => b.addEventListener('click', () => { s.theme = b.dataset.th; s.autoTheme = false; applySettings(); Store.schedule(); R.renderSettings(); }));
     const follow = $('#follow-mode'); if (follow) follow.onclick = () => {
