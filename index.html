@@ -2267,7 +2267,7 @@ s.parentNode.insertBefore(hm, s);
     <span class="sf-lead">纸湖是开源项目（AGPL-3.0），源码与版本更新在</span>
     <span class="sf-lead-sm">AGPL-3.0 · 源码在</span>
     <a href="https://github.com/bizihucom/zihu" target="_blank" rel="noopener noreferrer">github.com/bizihucom/zihu</a>
-    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v2.2.1</a>
+    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v2.3.0</a>
   </footer>
 </div>
 
@@ -2707,7 +2707,7 @@ const IDENT_SHOW = { seal: '印章字', text: '名称与副标题', stats: '头�
 /* ---------- 版本：跟随 GitHub 仓库的最新 tag ---------- */
 const REPO = 'bizihucom/zihu';
 const REPO_URL = 'https://github.com/' + REPO;
-const APP_VER = '2.2.1';   // 离线兜底；发新 tag 时同步这里的数字
+const APP_VER = '2.3.0';   // 离线兜底；发新 tag 时同步这里的数字
 let GH_TAG = '';
 const verText = () => GH_TAG || ('v' + APP_VER);
 const verHref = () => (GH_TAG ? `${REPO_URL}/releases/tag/${GH_TAG}` : `${REPO_URL}/releases`);
@@ -2805,6 +2805,90 @@ const marginLR = (i) => (MARGIN_TIERS.find(([w]) => innerWidth < w) || MARGIN_TI
 const M4_DEFAULTS = { t: 12, b: 14, l: 72, r: 72 };
 const m4Now = () => ({ ...M4_DEFAULTS, ...(S.cfg.settings.m4 || {}) });
 const TOP_BAR_H = 52;
+
+/* ===================== 排版配置码 =====================
+   形状：Z<格式版本><主体 base36><校验 2 位>
+   字段按「格式版本自己的表」打进位流。所以：
+   - 以后加字段 → 新开一个版本号（Z3），老码继续按 Z2 的表解，没有的字段走默认值；
+   - 以后调字段顺序 → 同上，老码不受影响；
+   - 表一旦发布就冻结，只许在后面追加新版本，不许改老版本。
+   字体和纸色存的是「冻结的序号」，不跟着 FONTS / THEMES 的书写顺序走，
+   免得哪天插一个字体，所有老码整体错位。 */
+const CODE_VER = 2;
+const FONT_V2 = ['serif', 'sans', 'kai', 'fang', 'wenkai'];
+const THEME_V2 = ['paper', 'sepia', 'jade', 'moonwhite', 'ink', 'night', 'black', 'songyan', 'chenxiang', 'apple-white', 'apple-slate', 'mono-white', 'mono-black'];
+/* [名字, 位数, 转整数, 转回来] */
+const PACK_V2 = [
+  ['rot', 2, (v) => normRot(v) / 90, (n) => n * 90],
+  ['font', 3, (v) => Math.max(0, FONT_V2.indexOf(v)), (n) => FONT_V2[n] || 'serif'],
+  ['size', 5, (v) => Math.round(clamp(v, 13, 32)) - 13, (n) => n + 13],
+  ['lh', 5, (v) => Math.round((clamp(+v, 1.3, 2.6) - 1.3) / 0.05), (n) => +(1.3 + n * 0.05).toFixed(2)],
+  ['ls', 5, (v) => Math.round(clamp(+v, 0, 0.2) / 0.01), (n) => +(n / 100).toFixed(2)],
+  ['pp', 5, (v) => Math.round(clamp(+v, 0, 2) / 0.1), (n) => +(n / 10).toFixed(1)],
+  ['indent', 2, (v) => (v === 0 ? 0 : v === 4 ? 2 : 1), (n) => (n === 0 ? 0 : n === 2 ? 4 : 2)],
+  ['textAlpha', 5, (v) => Math.round((clamp(+v, 20, 100) - 20) / 5), (n) => 20 + n * 5],
+  ['margin', 2, (v) => clamp(v | 0, 0, 3), (n) => n],
+  ['mode', 1, (v) => (v === 'scroll' ? 1 : 0), (n) => (n ? 'scroll' : 'page')],
+  ['twoCol', 1, (v) => (v ? 1 : 0), (n) => !!n],
+  ['anim', 1, (v) => (v === 'none' ? 1 : 0), (n) => (n ? 'none' : 'slide')],
+  ['glass', 1, (v) => (v ? 1 : 0), (n) => !!n],
+  ['rule', 1, (v) => (v ? 1 : 0), (n) => !!n],
+  ['ruleStyle', 1, (v) => (v === 'dash' ? 1 : 0), (n) => (n ? 'dash' : 'solid')],
+  ['ruleW', 2, (v) => Math.round(clamp(+v, 1, 3)) - 1, (n) => n + 1],
+  ['ruleOff', 6, (v) => Math.round(clamp(+v, -24, 24)) + 24, (n) => n - 24],
+  ['ruleDash', 5, (v) => Math.round(clamp(+v, 2, 20)) - 2, (n) => n + 2],
+  ['ruleGap', 5, (v) => Math.round(clamp(+v, 2, 20)) - 2, (n) => n + 2],
+  ['ruleAlpha', 6, (v) => Math.round(clamp(Math.round(+v * 100), 5, 60)) - 5, (n) => (n + 5) / 100],
+  ['theme', 4, (v) => Math.max(0, THEME_V2.indexOf(v)), (n) => THEME_V2[n] || 'paper'],
+  ['bgAlpha', 5, (v) => Math.round((clamp(Math.round(+v * 100), 5, 100) - 5) / 5), (n) => (5 + n * 5) / 100],
+  ['bgSat', 5, (v) => Math.round(clamp(+v, 0, 200) / 10), (n) => n * 10],
+];
+const M4_KEYS = ['t', 'b', 'l', 'r'];
+const PACK = { 2: { fields: PACK_V2, m4: 8 } };
+const bitsOfPack = (ver, withM4) => PACK[ver].fields.reduce((n, f) => n + f[1], 0) + (withM4 ? M4_KEYS.length * PACK[ver].m4 : 0);
+const charsFor = (bits) => Math.ceil(bits / Math.log2(36));
+function codeCheck(body) {
+  let sum = 0; for (let i = 0; i < body.length; i++) sum = (sum + (parseInt(body[i], 36) + 1) * (i % 7 + 1)) % 1296;
+  return sum.toString(36).toUpperCase().padStart(2, '0');
+}
+function codeOf(s) {
+  const bits = []; const put = (v, n) => { for (let i = n - 1; i >= 0; i--) bits.push((v >> i) & 1); };
+  for (const [name, n, to] of PACK_V2) put(to(s[name], s), n);
+  const custom = clamp(s.margin | 0, 0, 3) === 3;
+  if (custom) { const m4 = m4Now(); for (const k of M4_KEYS) put(clamp(Math.round(+m4[k] || 0), 0, 200), 8); }
+  let v = 0n; for (const b of bits) v = (v << 1n) | BigInt(b);
+  const body = v.toString(36).toUpperCase().padStart(charsFor(bits.length), '0');
+  return 'Z' + CODE_VER + body + codeCheck(body);
+}
+/* 解不出来就返回 { err }，绝不让半套配置生效 */
+function readCode(input) {
+  const raw = String(input == null ? '' : input).trim().toUpperCase().replace(/\s+/g, '');
+  if (!raw) return { err: '框里还没有配置码' };
+  const m = /^Z(\d)([0-9A-Z]+)$/.exec(raw);
+  if (!m) return { err: '这不像配置码：应该以 Z 开头，后面只有数字和大写字母' };
+  const ver = +m[1];
+  if (!PACK[ver]) return { err: `不认识第 ${ver} 版配置码，可能是更新版本生成的` };
+  const all = m[2];
+  if (all.length < 4) return { err: '配置码太短，估计被截断了' };
+  const body = all.slice(0, -2), ck = all.slice(-2);
+  if (codeCheck(body) !== ck) return { err: '校验对不上，可能抄漏或改错了一个字符' };
+  const base = charsFor(bitsOfPack(ver, false)), full = charsFor(bitsOfPack(ver, true));
+  if (body.length !== base && body.length !== full) return { err: `位数不对（${body.length} 位，应该是 ${base} 或 ${full} 位）` };
+  const total = body.length === full ? bitsOfPack(ver, true) : bitsOfPack(ver, false);
+  let v = 0n; for (const ch of body) v = v * 36n + BigInt(parseInt(ch, 36));
+  const bs = v.toString(2).padStart(total, '0');
+  let p = 0; const take = (n) => { const x = parseInt(bs.slice(p, p + n), 2); p += n; return x; };
+  const patch = {};
+  for (const [name, n, , from] of PACK[ver].fields) patch[name] = from(take(n));
+  let m4 = null;
+  if (patch.margin === 3 && body.length === full) { m4 = {}; for (const k of M4_KEYS) m4[k] = clamp(take(PACK[ver].m4), 0, 200); }
+  return { patch, m4, ver };
+}
+/* 设置一变码就变；正在往框里粘码的时候不要冲掉用户输入 */
+function syncCodeField() {
+  const el = $('#cfg-code'); if (!el || document.activeElement === el) return;
+  const v = codeOf(S.cfg.settings); if (el.value !== v) el.value = v;
+}
 
 const S = {
   cfg: JSON.parse(JSON.stringify(DEFAULTS)),
@@ -4643,6 +4727,7 @@ function applySettings() {
   r.style.textAlign = 'justify';
   applyGlass();
   applyRule();
+  syncCodeField();
 }
 
 /* ---------- 行线：按行高生成一张能横向拼、纵向重复的 SVG 贴图 ---------- */
@@ -5328,7 +5413,10 @@ const Reader = {
         <div class="set-row"><button class="btn btn--sm" id="tts-now">${ic('play')} 从当前位置朗读</button></div></div>
       <div class="set-group"><h4>${ic('ff')} 自动翻页</h4>${slider('auto', '间隔', 2, 60, 1, s.autoSec, (v) => v, ' 秒')}<div class="set-row"><button class="btn btn--sm" id="auto-now">${ic('play')} 开始自动翻页</button></div></div>
       <div class="set-group"><h4>${ic('timer')} 定时暂停</h4>${seg('sleep', [0, 10, 20, 30, 45, 60].map((m) => ({ v: m, n: m ? m + ' 分钟' : '关闭' })), R.sleepTimer ? -1 : 0)}${R.sleepTimer ? '<div class="panel-tip">定时已开启，到点会自动停下。</div>' : ''}</div>
-      <div class="set-group"><h4>更多</h4><div class="set-row" style="flex-wrap:wrap;gap:8px"><button class="btn btn--sm" data-m="fs">${ic('maximize')} 全屏</button><button class="btn btn--sm" data-m="keys">${ic('keyboard')} 快捷键</button><button class="btn btn--sm" data-m="detail">${ic('info')} 详情</button><button class="btn btn--sm" data-m="done">${ic('check')} 标为读完</button><button class="btn btn--sm" data-m="reset">${ic('refresh')} 恢复默认排版</button><button class="btn btn--sm btn--danger" data-m="clear">${ic('rotate')} 从头读</button></div></div>`;
+      <div class="set-group"><h4>更多</h4><div class="set-row" style="flex-wrap:wrap;gap:8px"><button class="btn btn--sm" data-m="fs">${ic('maximize')} 全屏</button><button class="btn btn--sm" data-m="keys">${ic('keyboard')} 快捷键</button><button class="btn btn--sm" data-m="detail">${ic('info')} 详情</button><button class="btn btn--sm" data-m="done">${ic('check')} 标为读完</button><button class="btn btn--sm" data-m="reset">${ic('refresh')} 恢复默认排版</button><button class="btn btn--sm btn--danger" data-m="clear">${ic('rotate')} 从头读</button></div></div>
+      <div class="set-group"><h4>${ic('copy')} 配置码</h4>
+        <div class="set-row" style="gap:8px"><input class="field" id="cfg-code" spellcheck="false" autocomplete="off" autocapitalize="off" value="${codeOf(s)}" aria-label="当前排版配置码" style="flex:1;min-width:0;height:32px;font-family:ui-monospace,Consolas,'Courier New',monospace;font-size:12px;letter-spacing:.06em;text-align:center"><button class="btn btn--sm" id="cfg-copy">${ic('copy')} 复制</button><button class="btn btn--sm" id="cfg-apply">${ic('check')} 覆盖</button></div>
+        <div class="panel-tip">这串码记着当前排版，纸色和背景图透明度 / 饱和度也在里面（图本身带不走）。粘到别处点「覆盖」就套用；改任何设置，码会自己变。</div></div>`;
     const upd = () => R.applySettingChange(true);
     const bindSlider = (id, fn) => { const el = $('#' + id); if (!el) return; setRangeFill(el); el.addEventListener('input', () => { setRangeFill(el); $('#' + id + '-v').textContent = (id === 'lh' ? (+el.value).toFixed(2) : id === 'pp' ? (+el.value).toFixed(1) + 'em' : id === 'ls' ? Math.round(el.value * 100) : id === 'rate' ? (+el.value).toFixed(1) + '×' : id === 'ruleAlpha' ? el.value + '%' : id === 'ruleOff' ? ruleOffLabel(el.value) : id === 'textAlpha' ? el.value + '%' : id === 'bgAlpha' || id === 'bgSat' ? el.value + '%' : el.value + (id === 'auto' ? ' 秒' : 'px')); fn(+el.value); }); };
     bindSlider('sz', (v) => { s.size = v; upd(); }); bindSlider('lh', (v) => { s.lh = v; upd(); }); bindSlider('pp', (v) => { s.pp = v; upd(); }); bindSlider('ls', (v) => { s.ls = v; upd(); }); bindSlider('textAlpha', (v) => { s.textAlpha = v; upd(); }); bindSlider('bgAlpha', (v) => { s.bgAlpha = v / 100; applyBgImage(); Store.schedule(); }); bindSlider('bgSat', (v) => { s.bgSat = v; applyBgImage(); Store.schedule(); }); bindSlider('rate', (v) => { s.ttsRate = v; Store.schedule(); if (R.tts.active) R.startTTS(); }); bindSlider('auto', (v) => { s.autoSec = v; Store.schedule(); if (R.autoTimer) R.startAuto(); });
@@ -5345,6 +5433,18 @@ const Reader = {
     const bgAdd = $('#bg-add', body); if (bgAdd) bgAdd.addEventListener('click', () => $('#bg-pick').click());
     const bgDel = $('#bg-del', body); if (bgDel) bgDel.addEventListener('click', () => { dropBgImage(S.cfg.settings.bgId); S.cfg.settings.bgId = ''; Store.schedule(); R.renderSettings(); Toast.show('背景图已移除'); });
     const fontSys = $('#font-sys', body); if (fontSys) fontSys.addEventListener('click', () => openSystemFonts());
+    const codeInp = $('#cfg-code', body);
+    const codeCopy = $('#cfg-copy', body);
+    if (codeCopy) codeCopy.addEventListener('click', () => {
+      const v = (codeInp.value || '').trim();
+      if (!v) { Toast.show('框里还没有配置码', { icon: 'info' }); return; }
+      // 剪贴板要用户手势，失败时退化成「帮你选中」，Ctrl+C 就行
+      const fallback = () => { codeInp.focus(); codeInp.select(); Toast.show('复制失败，已帮你选中，按 Ctrl+C', { icon: 'info' }); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(v).then(() => Toast.show('配置码已复制')).catch(fallback);
+      else fallback();
+    });
+    const codeApply = $('#cfg-apply', body);
+    if (codeApply) codeApply.addEventListener('click', () => R.applyCode(codeInp.value));
     const bindSeg = (id, fn) => $$('#' + id + ' button').forEach((b) => b.addEventListener('click', () => { $$('#' + id + ' button').forEach((x) => x.setAttribute('aria-pressed', 'false')); b.setAttribute('aria-pressed', 'true'); fn(b.dataset.v); }));
     bindSeg('margin', (v) => {
       const nv = +v;
@@ -5379,6 +5479,31 @@ const Reader = {
     applySettings(); Store.schedule();
     if (!relayout || !this.paras.length) return;
     const anchor = this.offset; this.layout(); this.jump(anchor, { instant: true });
+  },
+  /* 覆盖配置码：只认码里有的字段，解不出来就一句错，绝不半套生效 */
+  applyCode(txt) {
+    const R = this; const r = readCode(txt);
+    if (r.err) { Toast.show(r.err, { icon: 'info' }); return false; }
+    const s = S.cfg.settings;
+    const patch = { ...r.patch };
+    // 码里的纸色可能不属于当前皮肤（比如导出了「松烟」但现在是纯白皮肤），
+    // 硬套会得到一套没有定义的配色，所以回落到这个皮肤的默认色并说一声
+    const skin = SKINS.some((x) => x.v === S.cfg.shelf.skin) ? S.cfg.shelf.skin : 'paper';
+    const allowed = THEMES.filter((t) => !t.skin || t.skin === skin).map((t) => t.id);
+    let note = '';
+    if (!allowed.includes(patch.theme)) {
+      patch.theme = SKIN_PAPER[skin][document.documentElement.dataset.mode === 'dark' ? 'dark' : 'light'];
+      note = '，纸色不属于当前皮肤，已换成本皮肤的默认色';
+    }
+    Object.assign(s, patch);
+    if (r.m4) s.m4 = { ...r.m4 };
+    s.autoTheme = false;                       // 码里带了纸色，就别再被界面明暗改掉
+    const anchor = R.offset;
+    applySettings(); applyBgImage(); Store.schedule();
+    if (R.paras.length) { R.layout(); R.jump(anchor, { instant: true }); }
+    if (R.panel === 'right') R.renderSettings();
+    Toast.show('已套用配置码' + note);
+    return true;
   },
   /* 恢复默认排版：settings 整体换回默认，背景图连文件一起清掉。
      书架的皮肤、阅读进度、书签都不动 */
@@ -5627,7 +5752,7 @@ window.addEventListener('unhandledrejection', (e) => { if (!booted) bootFail(e.r
   else if (restoreSnap(await idb.get(SNAP_KEY))) { renderShelf(); scheduleReconcile(); }
   else await scan();
   // 调试/自动化入口：window.Zhijian
-  window.Zhijian = { S, Lib, Reader, scan, renderShelf, indexAll, applySettings, applyBgImage, useFilesSource, openDirectory, addDirSource, addFilesSource, loadDemo, saveSrcs, syncPrimary, applyShelfTheme, reset: resetApp };
+  window.Zhijian = { S, Lib, Reader, scan, renderShelf, indexAll, applySettings, applyBgImage, codeOf, readCode, useFilesSource, openDirectory, addDirSource, addFilesSource, loadDemo, saveSrcs, syncPrimary, applyShelfTheme, reset: resetApp };
  } catch (e) {
   if (booted) { console.warn('[纸湖]', e); Toast.show('启动未完成：' + (e.message || e.name || '未知错误'), { icon: 'info' }); }
   else bootFail(e);
