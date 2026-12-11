@@ -1249,6 +1249,7 @@ html[data-wide] .wrap { max-width: none; }
   position: fixed; inset: 0; z-index: 20;
   display: flex; flex-direction: column;
   background: var(--rd-bg); color: var(--rd-fg);
+  isolation: isolate;   /* 让背景图层能待在本元素内部（z-index:-1），不跑到阅读器外面去 */
   font-family: var(--rd-font, var(--font-serif)); font-size: var(--rd-size, 18px); line-height: var(--rd-lh, 1.9); letter-spacing: var(--rd-ls, 0em);
   animation: reader-in var(--modal-open-dur) var(--modal-ease) both;
   --rd-pl: 72px; --rd-pr: 72px; --rd-pt: 64px; --rd-pb: 58px;
@@ -1261,6 +1262,13 @@ html[data-wide] .wrap { max-width: none; }
   --shadow-1: 0 1px 2px rgb(0 0 0 / .12); --shadow-2: 0 2px 6px rgb(0 0 0 / .14), 0 14px 36px rgb(0 0 0 / .28);
 }
 @keyframes reader-in { from { opacity: 0; transform: scale(.985); } to { opacity: 1; transform: none; } }
+/* 自定义背景图：单独一层垫在纸色之上、文字之下。
+   饱和度只加在这一层——加在 .reader 上会把正文一起变灰 */
+.rd-bgimg {
+  position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background-position: center; background-size: cover; background-repeat: no-repeat;
+  opacity: var(--rd-bgimg-a, 0); filter: saturate(var(--rd-bgimg-s, 100%));
+}
 .reader.is-leaving { animation: reader-out var(--modal-close-dur) var(--modal-ease) both; }
 @keyframes reader-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: scale(1.01); } }
 
@@ -2244,12 +2252,13 @@ s.parentNode.insertBefore(hm, s);
     <span class="sf-lead">纸湖是开源项目（AGPL-3.0），源码与版本更新在</span>
     <span class="sf-lead-sm">AGPL-3.0 · 源码在</span>
     <a href="https://github.com/bizihucom/zihu" target="_blank" rel="noopener noreferrer">github.com/bizihucom/zihu</a>
-    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v1.9.10</a>
+    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v1.10.0</a>
   </footer>
 </div>
 
 <!-- 阅读器 -->
 <section class="reader" id="reader" data-theme="paper" data-mode="page" hidden aria-label="阅读器">
+  <div class="rd-bgimg" id="r-bgimg" aria-hidden="true"></div>
   <header class="rd-bar rd-bar--top">
     <button class="rbtn" id="r-back"><svg class="ic" aria-hidden="true"><use href="#i-arrow-left"/></svg><span>书架</span></button>
     <div class="rd-head-title"><small id="r-book"></small><span id="r-chapter"></span></div>
@@ -2325,6 +2334,7 @@ s.parentNode.insertBefore(hm, s);
 <input type="file" id="file-pick-files" class="file-input" multiple accept=".txt,.text,.md,text/plain">
 <input type="file" id="file-import" class="file-input" accept=".json">
 <input type="file" id="font-pick" class="file-input" multiple accept=".ttf,.otf,.woff,.woff2,.ttc,font/ttf,font/otf,font/woff,font/woff2,application/font-sfnt,application/x-font-ttf">
+<input type="file" id="bg-pick" class="file-input" accept="image/*">
 <script>
 /* 启动看门狗：独立于主脚本，只用最基础的 API。
    主脚本若因浏览器太旧（不支持 ||= / ?. 等新语法）整段解析失败，这里仍能给出可操作的提示，
@@ -2682,7 +2692,7 @@ const IDENT_SHOW = { seal: '印章字', text: '名称与副标题', stats: '头�
 /* ---------- 版本：跟随 GitHub 仓库的最新 tag ---------- */
 const REPO = 'bizihucom/zihu';
 const REPO_URL = 'https://github.com/' + REPO;
-const APP_VER = '1.9.10';   // 离线兜底；发新 tag 时同步这里的数字
+const APP_VER = '1.10.0';   // 离线兜底；发新 tag 时同步这里的数字
 let GH_TAG = '';
 const verText = () => GH_TAG || ('v' + APP_VER);
 const verHref = () => (GH_TAG ? `${REPO_URL}/releases/tag/${GH_TAG}` : `${REPO_URL}/releases`);
@@ -2741,7 +2751,7 @@ const DEFAULT_MODE = (() => {
 })();
 const DEFAULTS = {
   version: 1, app: '纸湖', identity: { ...IDENTITY_DEFAULTS },
-  settings: { theme: 'paper', font: 'serif', size: 18, lh: 1.9, ls: 0, pp: 0.9, margin: 2, mode: DEFAULT_MODE, anim: 'slide', ttsRate: 1, autoSec: 8, wheel: true, tapZone: true, autoTheme: true, glass: false, twoCol: false, rule: false, ruleStyle: 'solid', ruleW: 1, ruleDash: 6, ruleGap: 6, ruleAlpha: 0.18, ruleOff: -6, ruleOffVer: 2, textAlpha: 100 },
+  settings: { theme: 'paper', font: 'serif', size: 18, lh: 1.9, ls: 0, pp: 0.9, margin: 2, mode: DEFAULT_MODE, anim: 'slide', ttsRate: 1, autoSec: 8, wheel: true, tapZone: true, autoTheme: true, glass: false, twoCol: false, rule: false, ruleStyle: 'solid', ruleW: 1, ruleDash: 6, ruleGap: 6, ruleAlpha: 0.18, ruleOff: -6, ruleOffVer: 2, textAlpha: 100, bgId: '', bgAlpha: 0.35, bgSat: 100 },
   shelf: { view: 'grid', sort: 'recent', filter: 'all', theme: 'auto', skin: 'paper', mode: 'book', perPage: 200, titleStrip: '【】「」《》', fullWidth: false },
   collections: [],
   lastBook: null,
@@ -4484,6 +4494,7 @@ function bindShelf() {
   });
   $('#file-import').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) importConfig(f); });
   $('#font-pick').addEventListener('change', (e) => { const files = [...e.target.files]; e.target.value = ''; importFontFiles(files); });
+  $('#bg-pick').addEventListener('change', (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; importBgImage(f); });
   $('#file-pick-files').addEventListener('change', async (e) => {
     const files = [...e.target.files].filter((f) => /\.(txt|text|md)$/i.test(f.name)).map((f) => ({ name: f.name, file: f }));
     e.target.value = '';
@@ -4527,6 +4538,60 @@ function bindShelf() {
   window.addEventListener('dragleave', (e) => { if (!hasFiles(e)) return; if (--depth <= 0) { depth = 0; drop.classList.remove('is-over'); } });
   window.addEventListener('drop', (e) => { if (!hasFiles(e)) return; e.preventDefault(); depth = 0; drop.classList.remove('is-over'); handleDrop(e.dataTransfer); });
   window.addEventListener('keydown', (e) => { if (e.key === '/' && !Reader.isOpen && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA') { e.preventDefault(); $('#search-input').focus(); } });
+}
+
+/* ===================== 自定义背景图：图片存本机，设置里只留一个 id ===================== */
+const BG_MAX_EDGE = 2560;
+let _bgUrl = '', _bgId = '';
+/* 透明度与饱和度随时可调；只有换图才去 IndexedDB 读一次 */
+async function applyBgImage() {
+  const s = S.cfg.settings, el = $('#r-bgimg'); if (!el) return;
+  const id = s.bgId || '';
+  el.style.setProperty('--rd-bgimg-a', id ? s.bgAlpha : 0);
+  el.style.setProperty('--rd-bgimg-s', clamp(+s.bgSat || 0, 0, 200) + '%');
+  if (id === _bgId) return;
+  if (_bgUrl) { URL.revokeObjectURL(_bgUrl); _bgUrl = ''; }
+  _bgId = id;
+  if (!id) { el.style.backgroundImage = 'none'; return; }
+  const blob = await idb.getBig('bgimg.' + id);
+  if (!blob || _bgId !== id) return;
+  _bgUrl = URL.createObjectURL(blob);
+  el.style.backgroundImage = 'url("' + _bgUrl + '")';
+}
+function dropBgImage(id) {
+  if (id) idb.del('bgimg.' + id);
+  if (_bgUrl) { URL.revokeObjectURL(_bgUrl); _bgUrl = ''; }
+  _bgId = '';
+  const el = $('#r-bgimg'); if (el) { el.style.backgroundImage = 'none'; el.style.setProperty('--rd-bgimg-a', 0); }
+}
+async function importBgImage(file) {
+  if (!file) return;
+  if (!/^image\//.test(file.type)) { Toast.show('这不是图片文件', { icon: 'info' }); return; }
+  let bmp = null;
+  try {
+    bmp = await createImageBitmap(file);
+    // 手机随手拍的原图动辄 4000px / 8MB，先缩到最长边 2560 再存，翻页时才不卡
+    const k = Math.min(1, BG_MAX_EDGE / Math.max(bmp.width, bmp.height));
+    const w = Math.max(1, Math.round(bmp.width * k)), h = Math.max(1, Math.round(bmp.height * k));
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    cv.getContext('2d').drawImage(bmp, 0, 0, w, h);
+    // 有透明通道的留成 webp，照片类用 jpeg 更小
+    const keepAlpha = /png|webp|gif|avif/i.test(file.type);
+    const blob = await new Promise((res) => cv.toBlob(res, keepAlpha ? 'image/webp' : 'image/jpeg', 0.86))
+      || await new Promise((res) => cv.toBlob(res, 'image/jpeg', 0.86));
+    if (!blob) throw new Error('encode');
+    const id = 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+    if (!(await idb.set('bgimg.' + id, blob))) throw new Error('idb');
+    const old = S.cfg.settings.bgId;
+    S.cfg.settings.bgId = id;
+    _bgId = '';
+    if (old) idb.del('bgimg.' + old);
+    await applyBgImage(); Store.schedule();
+    if (Reader.panel === 'right') Reader.renderSettings();
+    Toast.show('背景图已导入');
+  } catch (e) {
+    Toast.show('这张图读不出来，换一张试试', { icon: 'info' });
+  } finally { if (bmp && bmp.close) bmp.close(); }
 }
 
 /* ===================== 阅读设置应用 ===================== */
@@ -5143,7 +5208,9 @@ const Reader = {
     const seg = (id, opts, cur) => `<div class="set-row"><div class="seg" id="${id}">${opts.map((o) => `<button data-v="${o.v}" aria-pressed="${o.v === cur}">${o.n}</button>`).join('')}</div></div>`;
     const toggle = (id, label, on, desc) => `<div class="set-row"><div style="flex:1;min-width:0"><div>${label}</div>${desc ? `<div style="font-size:12px;color:var(--rd-muted)">${desc}</div>` : ''}</div><button class="t-toggle" id="${id}" role="switch" data-on="${!!on}" aria-label="${label}"><span class="t-toggle-thumb"></span></button></div>`;
     body.innerHTML = `
-      <div class="set-group"><h4>${ic('sun')} 背景${s.autoTheme === false ? `<button class="linkbtn" id="follow-mode" title="界面切到深色时，纸张也一起变深">跟随界面</button>` : ''}</h4><div class="sws">${themes.map((t) => `<button class="sw" data-th="${t.id}" aria-pressed="${t.id === s.theme}" title="${t.name}" style="--sw:${t.bg};--sw-fg:${DARK_THEMES.includes(t.id) ? '#eee' : '#333'}"><i></i></button>`).join('')}</div></div>
+      <div class="set-group"><h4>${ic('sun')} 背景${s.autoTheme === false ? `<button class="linkbtn" id="follow-mode" title="界面切到深色时，纸张也一起变深">跟随界面</button>` : ''}</h4><div class="sws">${themes.map((t) => `<button class="sw" data-th="${t.id}" aria-pressed="${t.id === s.theme}" title="${t.name}" style="--sw:${t.bg};--sw-fg:${DARK_THEMES.includes(t.id) ? '#eee' : '#333'}"><i></i></button>`).join('')}</div>
+        <div class="set-row" style="margin-top:10px;gap:8px"><button class="btn btn--sm" id="bg-add">${ic('plus')} 导入背景图</button>${s.bgId ? `<button class="btn btn--sm" id="bg-del">移除</button>` : ''}</div>
+        ${s.bgId ? slider('bgAlpha', '图片透明度', 5, 100, 5, Math.round((s.bgAlpha || 0) * 100), (v) => v, '%') + slider('bgSat', '饱和度', 0, 200, 10, s.bgSat, (v) => v, '%') + '<div class="panel-tip">图片垫在纸色之上、文字之下。透明度低时纸色透出来当蒙版，深色纸配亮图建议压到 30% 以下。</div>' : ''}</div>
       <div class="set-group"><h4>${ic('type')} 字体</h4><div class="set-row"><div class="fonts">${Object.entries(FONTS).map(([k, f]) => `<button class="fchip" data-f="${k}" aria-pressed="${k === s.font}" style="font-family:${esc(f.family)}" title="切换为${f.name}">${f.name}</button>`).join('')}${CUSTOM_FONTS.map((f) => `<button class="fchip fchip--custom" data-f="${f.id}" aria-pressed="${f.id === s.font}" style="font-family:${esc(fontFamilyOf(f.id))}" title="${esc(f.name)}（本机导入）"><span class="fname">${esc(f.name)}</span><span class="fchip-x" data-fdel="${f.id}" role="button" aria-label="删除这个字体">×</span></button>`).join('')}<button class="fchip fchip--add" id="font-add" title="导入本机的 ttf / otf / woff 字体">＋ 自定义</button>${canLocalFonts() ? `<button class="fchip" id="font-sys" title="从这台电脑已安装的字体里选">系统字体</button>` : ''}</div></div>
         <div class="set-row" style="margin-top:10px"><button class="stepbtn" id="sz-minus">${ic('minus')}</button>${slider('sz', '字号', 13, 32, 1, s.size, (v) => v, 'px')}<button class="stepbtn" id="sz-plus">${ic('plus')}</button></div>
         ${slider('lh', '行距', 1.3, 2.6, 0.05, s.lh, (v) => (+v).toFixed(2), '')}
@@ -5170,10 +5237,10 @@ const Reader = {
         <div class="set-row"><button class="btn btn--sm" id="tts-now">${ic('play')} 从当前位置朗读</button></div></div>
       <div class="set-group"><h4>${ic('ff')} 自动翻页</h4>${slider('auto', '间隔', 2, 60, 1, s.autoSec, (v) => v, ' 秒')}<div class="set-row"><button class="btn btn--sm" id="auto-now">${ic('play')} 开始自动翻页</button></div></div>
       <div class="set-group"><h4>${ic('timer')} 定时暂停</h4>${seg('sleep', [0, 10, 20, 30, 45, 60].map((m) => ({ v: m, n: m ? m + ' 分钟' : '关闭' })), R.sleepTimer ? -1 : 0)}${R.sleepTimer ? '<div class="panel-tip">定时已开启，到点会自动停下。</div>' : ''}</div>
-      <div class="set-group"><h4>更多</h4><div class="set-row" style="flex-wrap:wrap;gap:8px"><button class="btn btn--sm" data-m="fs">${ic('maximize')} 全屏</button><button class="btn btn--sm" data-m="keys">${ic('keyboard')} 快捷键</button><button class="btn btn--sm" data-m="detail">${ic('info')} 详情</button><button class="btn btn--sm" data-m="done">${ic('check')} 标为读完</button><button class="btn btn--sm btn--danger" data-m="clear">${ic('rotate')} 从头读</button></div></div>`;
+      <div class="set-group"><h4>更多</h4><div class="set-row" style="flex-wrap:wrap;gap:8px"><button class="btn btn--sm" data-m="fs">${ic('maximize')} 全屏</button><button class="btn btn--sm" data-m="keys">${ic('keyboard')} 快捷键</button><button class="btn btn--sm" data-m="detail">${ic('info')} 详情</button><button class="btn btn--sm" data-m="done">${ic('check')} 标为读完</button><button class="btn btn--sm" data-m="reset">${ic('refresh')} 恢复默认排版</button><button class="btn btn--sm btn--danger" data-m="clear">${ic('rotate')} 从头读</button></div></div>`;
     const upd = () => R.applySettingChange(true);
-    const bindSlider = (id, fn) => { const el = $('#' + id); if (!el) return; setRangeFill(el); el.addEventListener('input', () => { setRangeFill(el); $('#' + id + '-v').textContent = (id === 'lh' ? (+el.value).toFixed(2) : id === 'pp' ? (+el.value).toFixed(1) + 'em' : id === 'ls' ? Math.round(el.value * 100) : id === 'rate' ? (+el.value).toFixed(1) + '×' : id === 'ruleAlpha' ? el.value + '%' : id === 'ruleOff' ? ruleOffLabel(el.value) : id === 'textAlpha' ? el.value + '%' : el.value + (id === 'auto' ? ' 秒' : 'px')); fn(+el.value); }); };
-    bindSlider('sz', (v) => { s.size = v; upd(); }); bindSlider('lh', (v) => { s.lh = v; upd(); }); bindSlider('pp', (v) => { s.pp = v; upd(); }); bindSlider('ls', (v) => { s.ls = v; upd(); }); bindSlider('textAlpha', (v) => { s.textAlpha = v; upd(); }); bindSlider('rate', (v) => { s.ttsRate = v; Store.schedule(); if (R.tts.active) R.startTTS(); }); bindSlider('auto', (v) => { s.autoSec = v; Store.schedule(); if (R.autoTimer) R.startAuto(); });
+    const bindSlider = (id, fn) => { const el = $('#' + id); if (!el) return; setRangeFill(el); el.addEventListener('input', () => { setRangeFill(el); $('#' + id + '-v').textContent = (id === 'lh' ? (+el.value).toFixed(2) : id === 'pp' ? (+el.value).toFixed(1) + 'em' : id === 'ls' ? Math.round(el.value * 100) : id === 'rate' ? (+el.value).toFixed(1) + '×' : id === 'ruleAlpha' ? el.value + '%' : id === 'ruleOff' ? ruleOffLabel(el.value) : id === 'textAlpha' ? el.value + '%' : id === 'bgAlpha' || id === 'bgSat' ? el.value + '%' : el.value + (id === 'auto' ? ' 秒' : 'px')); fn(+el.value); }); };
+    bindSlider('sz', (v) => { s.size = v; upd(); }); bindSlider('lh', (v) => { s.lh = v; upd(); }); bindSlider('pp', (v) => { s.pp = v; upd(); }); bindSlider('ls', (v) => { s.ls = v; upd(); }); bindSlider('textAlpha', (v) => { s.textAlpha = v; upd(); }); bindSlider('bgAlpha', (v) => { s.bgAlpha = v / 100; applyBgImage(); Store.schedule(); }); bindSlider('bgSat', (v) => { s.bgSat = v; applyBgImage(); Store.schedule(); }); bindSlider('rate', (v) => { s.ttsRate = v; Store.schedule(); if (R.tts.active) R.startTTS(); }); bindSlider('auto', (v) => { s.autoSec = v; Store.schedule(); if (R.autoTimer) R.startAuto(); });
     $('#sz-minus').onclick = () => { s.size = clamp(s.size - 1, 13, 32); R.renderSettings(); upd(); }; $('#sz-plus').onclick = () => { s.size = clamp(s.size + 1, 13, 32); R.renderSettings(); upd(); };
     $$('.sw', body).forEach((b) => b.addEventListener('click', () => { s.theme = b.dataset.th; s.autoTheme = false; applySettings(); Store.schedule(); R.renderSettings(); }));
     const follow = $('#follow-mode'); if (follow) follow.onclick = () => {
@@ -5184,6 +5251,8 @@ const Reader = {
     $$('.fchip[data-f]', body).forEach((b) => b.addEventListener('click', () => { s.font = b.dataset.f; R.applySettingChange(true); R.renderSettings(); }));
     $$('[data-fdel]', body).forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); deleteCustomFont(b.dataset.fdel); }));
     const fontAdd = $('#font-add', body); if (fontAdd) fontAdd.addEventListener('click', () => $('#font-pick').click());
+    const bgAdd = $('#bg-add', body); if (bgAdd) bgAdd.addEventListener('click', () => $('#bg-pick').click());
+    const bgDel = $('#bg-del', body); if (bgDel) bgDel.addEventListener('click', () => { dropBgImage(S.cfg.settings.bgId); S.cfg.settings.bgId = ''; Store.schedule(); R.renderSettings(); Toast.show('背景图已移除'); });
     const fontSys = $('#font-sys', body); if (fontSys) fontSys.addEventListener('click', () => openSystemFonts());
     const bindSeg = (id, fn) => $$('#' + id + ' button').forEach((b) => b.addEventListener('click', () => { $$('#' + id + ' button').forEach((x) => x.setAttribute('aria-pressed', 'false')); b.setAttribute('aria-pressed', 'true'); fn(b.dataset.v); }));
     bindSeg('margin', (v) => {
@@ -5210,12 +5279,38 @@ const Reader = {
     sel.addEventListener('change', () => { s.ttsVoice = sel.value; Store.schedule(); if (R.tts.active) R.startTTS(); });
     $('#tts-now').onclick = () => { if (R.tts.active) R.stopTTS(); else R.startTTS(); };
     $('#auto-now').onclick = () => { if (R.autoTimer) R.stopAuto(); else R.startAuto(); };
-    $$('[data-m]', body).forEach((b) => b.addEventListener('click', () => { const m = b.dataset.m; if (m === 'fs') R.toggleFs(); else if (m === 'keys') R.showKeys(); else if (m === 'detail') showDetail(R.book); else if (m === 'done') { R.markFinished(); Store.schedule(); R.updateUI(); Toast.show('已标为读完'); } else if (m === 'clear') { delete S.cfg.books[R.book.id]; R.loadChapter(0, 0); Toast.show('已从头开始'); } }));
+    $$('[data-m]', body).forEach((b) => b.addEventListener('click', () => { const m = b.dataset.m; if (m === 'fs') R.toggleFs(); else if (m === 'keys') R.showKeys(); else if (m === 'detail') showDetail(R.book); else if (m === 'done') { R.markFinished(); Store.schedule(); R.updateUI(); Toast.show('已标为读完'); } else if (m === 'reset') { R.confirmResetLayout(); } else if (m === 'clear') { delete S.cfg.books[R.book.id]; R.loadChapter(0, 0); Toast.show('已从头开始'); } }));
   },
   applySettingChange(relayout) {
     applySettings(); Store.schedule();
     if (!relayout || !this.paras.length) return;
     const anchor = this.offset; this.layout(); this.jump(anchor, { instant: true });
+  },
+  /* 恢复默认排版：settings 整体换回默认，背景图连文件一起清掉。
+     书架的皮肤、阅读进度、书签都不动 */
+  confirmResetLayout() {
+    const R = this;
+    Modal.show({
+      title: '恢复默认排版', small: true, rd: $('#reader').dataset.theme,
+      body: '<p class="hint" style="line-height:1.7">字体、字号、行距、段距、字距、文字透明度、行线、页边距、双栏、翻页模式、纸色、背景图、朗读与自动翻页参数都会回到默认。<br>阅读进度和书签不受影响。</p>',
+      foot: `<button class="btn btn--ghost" data-act="reset-cancel">取消</button><button class="btn btn--accent" data-act="reset-ok">恢复默认</button>`,
+    });
+    const cancel = $('[data-act="reset-cancel"]', $('#modal-foot')); if (cancel) cancel.onclick = () => Modal.close();
+    const ok = $('[data-act="reset-ok"]', $('#modal-foot')); if (ok) ok.onclick = () => { Modal.close(); R.resetLayout(); };
+  },
+  resetLayout() {
+    const R = this;
+    dropBgImage(S.cfg.settings.bgId);
+    S.cfg.settings = { ...DEFAULTS.settings };
+    // 皮肤是书架那一层的设置，不跟着回 paper，只把纸色换回这个皮肤自己的默认色
+    const skin = SKIN_PAPER[S.cfg.shelf.skin] ? S.cfg.shelf.skin : 'paper';
+    S.cfg.settings.theme = SKIN_PAPER[skin][document.documentElement.dataset.mode === 'dark' ? 'dark' : 'light'];
+    const anchor = R.offset;
+    applySettings(); Store.schedule();
+    if (R.autoTimer) R.startAuto();
+    if (R.paras.length) { R.layout(); R.jump(anchor, { instant: true }); }
+    if (R.panel === 'right') R.renderSettings();
+    Toast.show('已恢复默认排版');
   },
   moreMenu() {
     const R = this; const s = S.cfg.settings; const rd = $('#reader').dataset.theme;
@@ -5415,6 +5510,7 @@ window.addEventListener('unhandledrejection', (e) => { if (!booted) bootFail(e.r
   syncPrimary();
   await loadConfig(); applySettings(); applyShelfTheme();   // 配置落地后重算一次：开头那次用的是内存默认值
   loadCustomFonts();   // 字体文件十几兆，不挡启动；装好后浏览器自己重排
+  applyBgImage();      // 背景图同理，图片读回来之前先显示纸色
   // 模式的选中态跟着配置走，别等扫描跑完——书多的时候那几秒里高亮是错的
   modeTabs.set(S.cfg.shelf.mode || 'book', false, false);
   applyVersion(); syncVersion(); fetchVisits();   // 计数不 await：慢一点不该拖住书架
@@ -5427,7 +5523,7 @@ window.addEventListener('unhandledrejection', (e) => { if (!booted) bootFail(e.r
   else if (restoreSnap(await idb.get(SNAP_KEY))) { renderShelf(); scheduleReconcile(); }
   else await scan();
   // 调试/自动化入口：window.Zhijian
-  window.Zhijian = { S, Lib, Reader, scan, renderShelf, indexAll, applySettings, useFilesSource, openDirectory, addDirSource, addFilesSource, loadDemo, saveSrcs, syncPrimary, applyShelfTheme, reset: resetApp };
+  window.Zhijian = { S, Lib, Reader, scan, renderShelf, indexAll, applySettings, applyBgImage, useFilesSource, openDirectory, addDirSource, addFilesSource, loadDemo, saveSrcs, syncPrimary, applyShelfTheme, reset: resetApp };
  } catch (e) {
   if (booted) { console.warn('[纸湖]', e); Toast.show('启动未完成：' + (e.message || e.name || '未知错误'), { icon: 'info' }); }
   else bootFail(e);
