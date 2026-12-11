@@ -1275,11 +1275,16 @@ html[data-wide] .wrap { max-width: none; }
   transform: translate(-50%, -50%) rotate(var(--rd-rot, 90deg));
 }
 /* 自定义背景图：单独一层垫在纸色之上、文字之下。
-   饱和度只加在这一层——加在 .reader 上会把正文一起变灰 */
+   饱和度 / 模糊只加在这一层——加在 .reader 上会把正文一起变灰。
+   不写 inset:0 而是居中等宽高：方向转 90/270 时要把宽高互换再转，才能正好盖满画面
+   （直接转一个铺满的层，四角会露底）。模糊会让边缘淡出，所以顺带放大一点点盖住 */
 .rd-bgimg {
-  position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  position: absolute; left: 50%; top: 50%; z-index: -1; pointer-events: none;
+  width: var(--rd-bgimg-w, 100%); height: var(--rd-bgimg-h, 100%);
   background-position: center; background-size: cover; background-repeat: no-repeat;
-  opacity: var(--rd-bgimg-a, 0); filter: saturate(var(--rd-bgimg-s, 100%));
+  opacity: var(--rd-bgimg-a, 0);
+  transform: translate(-50%, -50%) rotate(var(--rd-bgimg-r, 0deg)) scale(var(--rd-bgimg-z, 1));
+  filter: saturate(var(--rd-bgimg-s, 100%)) blur(var(--rd-bgimg-b, 0px));
 }
 .reader.is-leaving { animation: reader-out var(--modal-close-dur) var(--modal-ease) both; }
 @keyframes reader-out { from { opacity: 1; scale: 1; } to { opacity: 0; scale: 1.01; } }
@@ -1290,6 +1295,9 @@ html[data-wide] .wrap { max-width: none; }
    管不到 padding。单栏时 gap 恰好等于「页边距+24」所以遮得住，双栏没这个余量，
    于是把可见范围直接裁到内容框，免得页边漏出半行字 */
 .reader[data-cols="2"][data-mode="page"] .rd-viewport { -webkit-clip-path: inset(var(--rd-pt) var(--rd-pr) var(--rd-pb) var(--rd-pl)); clip-path: inset(var(--rd-pt) var(--rd-pr) var(--rd-pb) var(--rd-pl)); }
+/* 竖排同理，而且更需要：列的推进距离由浏览器算，和我们的 step 可能有几像素出入，
+   累积下来下一页的头一个字会蹭进左页边距。裁到版心，看到的就是干净的一列 */
+.reader[data-vtext="1"][data-mode="page"] .rd-viewport { -webkit-clip-path: inset(var(--rd-pt) var(--rd-pr) var(--rd-pb) var(--rd-pl)); clip-path: inset(var(--rd-pt) var(--rd-pr) var(--rd-pb) var(--rd-pl)); }
 .rd-flow {
   position: relative; height: 100%;
   column-width: var(--rd-pw, 800px); column-gap: var(--rd-gap); column-fill: auto;
@@ -1304,6 +1312,16 @@ html[data-wide] .wrap { max-width: none; }
 /* 版心零点：0×0 的绝对定位标记，跟着 flow 一起被 translate。
    旋转后算页号要一个「版心左边缘」，flow 自己的 rect 转过之后是整块大框，用不了 */
 .rd-mk { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
+/* 竖排的列是从右往左排的，页号要按「版心右边缘」算，所以再来一个贴右边的零点 */
+.rd-mk-r { left: auto; right: 0; }
+/* 竖排：文字从上往下、行从右往左。
+   宽度由 JS 精确给出（见 layout）：先按一列宽量出内容总长，再按需要的列数定宽。
+   不用 width:max-content——实测它在列宽或高度变化后不重算内在宽度，
+   转 90 度后仍按旧列宽分页，会算出不存在的页 */
+.reader[data-vtext="1"] .rd-flow { writing-mode: vertical-rl; }
+/* 竖排里 text-align 是沿「竖轴」对齐的：标题沿用居中的话会悬在列中间，
+   所以竖排时标题从列顶开始排 */
+.reader[data-vtext="1"] .rd-title { text-align: start; text-indent: 0; }
 .rd-flow p { margin: 0 0 var(--rd-pp); text-indent: var(--rd-indent, 2em); orphans: 2; widows: 2; }
 /* 正文文字透明度：与纸张底色混合而非配透明，这样开行线时不会透出底线、换纸色也自动跟着变 */
 .reader[data-text-alpha] .rd-flow { color: color-mix(in oklch, var(--rd-fg) calc(var(--rd-text-alpha) * 1%), var(--rd-bg)); }
@@ -2267,7 +2285,7 @@ s.parentNode.insertBefore(hm, s);
     <span class="sf-lead">纸湖是开源项目（AGPL-3.0），源码与版本更新在</span>
     <span class="sf-lead-sm">AGPL-3.0 · 源码在</span>
     <a href="https://github.com/bizihucom/zihu" target="_blank" rel="noopener noreferrer">github.com/bizihucom/zihu</a>
-    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v2.3.0</a>
+    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v2.4.0</a>
   </footer>
 </div>
 
@@ -2707,7 +2725,7 @@ const IDENT_SHOW = { seal: '印章字', text: '名称与副标题', stats: '头�
 /* ---------- 版本：跟随 GitHub 仓库的最新 tag ---------- */
 const REPO = 'bizihucom/zihu';
 const REPO_URL = 'https://github.com/' + REPO;
-const APP_VER = '2.3.0';   // 离线兜底；发新 tag 时同步这里的数字
+const APP_VER = '2.4.0';   // 离线兜底；发新 tag 时同步这里的数字
 let GH_TAG = '';
 const verText = () => GH_TAG || ('v' + APP_VER);
 const verHref = () => (GH_TAG ? `${REPO_URL}/releases/tag/${GH_TAG}` : `${REPO_URL}/releases`);
@@ -2766,7 +2784,7 @@ const DEFAULT_MODE = (() => {
 })();
 const DEFAULTS = {
   version: 1, app: '纸湖', identity: { ...IDENTITY_DEFAULTS },
-  settings: { theme: 'paper', font: 'serif', size: 18, lh: 1.9, ls: 0, pp: 0.9, margin: 2, mode: DEFAULT_MODE, anim: 'slide', ttsRate: 1, autoSec: 8, wheel: true, tapZone: true, autoTheme: true, glass: false, twoCol: false, rule: false, ruleStyle: 'solid', ruleW: 1, ruleDash: 6, ruleGap: 6, ruleAlpha: 0.18, ruleOff: -6, ruleOffVer: 2, textAlpha: 100, bgId: '', bgAlpha: 0.35, bgSat: 100, rot: 0, indent: 2 },
+  settings: { theme: 'paper', font: 'serif', size: 18, lh: 1.9, ls: 0, pp: 0.9, margin: 2, mode: DEFAULT_MODE, anim: 'slide', ttsRate: 1, autoSec: 8, wheel: true, tapZone: true, autoTheme: true, glass: false, twoCol: false, rule: false, ruleStyle: 'solid', ruleW: 1, ruleDash: 6, ruleGap: 6, ruleAlpha: 0.18, ruleOff: -6, ruleOffVer: 2, textAlpha: 100, bgId: '', bgAlpha: 0.35, bgSat: 100, bgRot: 0, bgBlur: 0, rot: 0, indent: 2, vtext: 0 },
   shelf: { view: 'grid', sort: 'recent', filter: 'all', theme: 'auto', skin: 'paper', mode: 'book', perPage: 200, titleStrip: '【】「」《》', fullWidth: false },
   collections: [],
   lastBook: null,
@@ -2814,7 +2832,7 @@ const TOP_BAR_H = 52;
    - 表一旦发布就冻结，只许在后面追加新版本，不许改老版本。
    字体和纸色存的是「冻结的序号」，不跟着 FONTS / THEMES 的书写顺序走，
    免得哪天插一个字体，所有老码整体错位。 */
-const CODE_VER = 2;
+const CODE_VER = 3;
 const FONT_V2 = ['serif', 'sans', 'kai', 'fang', 'wenkai'];
 const THEME_V2 = ['paper', 'sepia', 'jade', 'moonwhite', 'ink', 'night', 'black', 'songyan', 'chenxiang', 'apple-white', 'apple-slate', 'mono-white', 'mono-black'];
 /* [名字, 位数, 转整数, 转回来] */
@@ -2844,7 +2862,14 @@ const PACK_V2 = [
   ['bgSat', 5, (v) => Math.round(clamp(+v, 0, 200) / 10), (n) => n * 10],
 ];
 const M4_KEYS = ['t', 'b', 'l', 'r'];
-const PACK = { 2: { fields: PACK_V2, m4: 8 } };
+/* Z3 = Z2 的字段原样保留（顺序、位宽一个都不动），只在末尾追加新字段。
+   这样 Z2 的老码永远还能读，Z3 的码在老版本页面里会被明确拒绝（不认识第 3 版） */
+const PACK_V3 = [...PACK_V2,
+  ['vtext', 1, (v) => (v ? 1 : 0), (n) => (n ? 1 : 0)],
+  ['bgRot', 2, (v) => normRot(v) / 90, (n) => n * 90],
+  ['bgBlur', 6, (v) => Math.round(clamp(+v, 0, 60)), (n) => n],
+];
+const PACK = { 2: { fields: PACK_V2, m4: 8 }, 3: { fields: PACK_V3, m4: 8 } };
 const bitsOfPack = (ver, withM4) => PACK[ver].fields.reduce((n, f) => n + f[1], 0) + (withM4 ? M4_KEYS.length * PACK[ver].m4 : 0);
 const charsFor = (bits) => Math.ceil(bits / Math.log2(36));
 function codeCheck(body) {
@@ -2853,7 +2878,7 @@ function codeCheck(body) {
 }
 function codeOf(s) {
   const bits = []; const put = (v, n) => { for (let i = n - 1; i >= 0; i--) bits.push((v >> i) & 1); };
-  for (const [name, n, to] of PACK_V2) put(to(s[name], s), n);
+  for (const [name, n, to] of PACK[CODE_VER].fields) put(to(s[name], s), n);
   const custom = clamp(s.margin | 0, 0, 3) === 3;
   if (custom) { const m4 = m4Now(); for (const k of M4_KEYS) put(clamp(Math.round(+m4[k] || 0), 0, 200), 8); }
   let v = 0n; for (const b of bits) v = (v << 1n) | BigInt(b);
@@ -4642,12 +4667,26 @@ function bindShelf() {
 /* ===================== 自定义背景图：图片存本机，设置里只留一个 id ===================== */
 const BG_MAX_EDGE = 2560;
 let _bgUrl = '', _bgId = '';
-/* 透明度与饱和度随时可调；只有换图才去 IndexedDB 读一次 */
+/* 透明度 / 饱和度 / 方向 / 模糊随时可调；只有换图才去 IndexedDB 读一次 */
 async function applyBgImage() {
   const s = S.cfg.settings, el = $('#r-bgimg'); if (!el) return;
   const id = s.bgId || '';
   el.style.setProperty('--rd-bgimg-a', id ? s.bgAlpha : 0);
   el.style.setProperty('--rd-bgimg-s', clamp(+s.bgSat || 0, 0, 200) + '%');
+  /* 背景层活在阅读器的局部坐标系里，所以先按「屏幕方向」拿到本地宽高，
+     再按图片自己的方向把宽高互换——转 90 度时用一块横过来的画布去盖竖着的画面，
+     直接转一个铺满的层四角会露底 */
+  const rot = normRot(s.rot), swap = rot % 180 !== 0;
+  const fw = swap ? innerHeight : innerWidth, fh = swap ? innerWidth : innerHeight;
+  const b = normRot(s.bgRot || 0), bswap = b % 180 !== 0;
+  const w = Math.max(1, bswap ? fh : fw), h = Math.max(1, bswap ? fw : fh);
+  el.style.setProperty('--rd-bgimg-w', w + 'px');
+  el.style.setProperty('--rd-bgimg-h', h + 'px');
+  el.style.setProperty('--rd-bgimg-r', b + 'deg');
+  // 模糊会让四周淡出，放大一点点把淡边推到画面外面
+  const blur = clamp(+s.bgBlur || 0, 0, 60);
+  el.style.setProperty('--rd-bgimg-b', blur + 'px');
+  el.style.setProperty('--rd-bgimg-z', (1 + (blur * 3) / Math.min(w, h)).toFixed(4));
   if (id === _bgId) return;
   if (_bgUrl) { URL.revokeObjectURL(_bgUrl); _bgUrl = ''; }
   _bgId = id;
@@ -4700,6 +4739,9 @@ function normRot(v) { const n = Math.round((+v || 0) / 90) * 90 % 360; return n 
 function applySettings() {
   const s = S.cfg.settings; const r = $('#reader');
   r.dataset.theme = s.theme; r.dataset.mode = s.mode; r.dataset.anim = s.anim;
+  // 竖排只在分页下成立（列是横向排的，纵向滚动读不下去），所以模式切走时竖排自动失效
+  const vtext = !!s.vtext && s.mode !== 'scroll';
+  r.dataset.vtext = vtext ? '1' : '0';
   /* 屏幕方向：整块阅读界面一起转（工具栏、面板都跟着转），
      所以内部布局不为旋转改一行——只是把容器的宽高在 90/270 时互换。
      局部坐标系的宽高存成变量，读数、点击区、面板宽度都按它们算 */
@@ -4727,6 +4769,7 @@ function applySettings() {
   r.style.textAlign = 'justify';
   applyGlass();
   applyRule();
+  applyBgImage();      // 背景层的宽高要跟着屏幕方向变（转 90 度时宽高互换）
   syncCodeField();
 }
 
@@ -4749,8 +4792,11 @@ function ruleInk(alpha) {
 const ruleOffLabel = (v) => { const n = Math.round(+v || 0); return n > 0 ? '下 ' + n + 'px' : n < 0 ? '上 ' + (-n) + 'px' : '贴行底'; };
 function applyRule() {
   const s = S.cfg.settings, r = $('#reader');
-  r.dataset.rule = s.rule ? '1' : '0';
-  if (!s.rule) return;
+  // 竖排时不画行线：那套贴图是按「行高」平铺的横线，竖排里「行」变成竖列，
+  // 横线会横穿每一列的文字。面板里也把开关置灰说明，不做竖线版
+  const vtext = !!s.vtext && s.mode !== 'scroll';
+  r.dataset.rule = (s.rule && !vtext) ? '1' : '0';
+  if (!s.rule || vtext) return;
   // 行高用和 line-height 同一个乘式：浏览器逐行推进也是 size×lh，几十行下来不会累积偏差
   const step = s.size * s.lh;
   const w = clamp(s.ruleW, 1, 4);
@@ -4869,7 +4915,7 @@ function syncBottomPad() {
 const _range = document.createRange();
 const Reader = {
   isOpen: false, book: null, ci: 0, page: 0, pages: 1, offset: 0, paras: [], body: '', bodyLen: 0,
-  chapterTitle: '', pw: 0, step: 0, gap: 0, tx: 0, loadSeq: 0, chromeOff: false, panel: null, leftTab: 'toc',
+  chapterTitle: '', pw: 0, step: 0, gap: 0, flowW: 0, tx: 0, loadSeq: 0, chromeOff: false, panel: null, leftTab: 'toc',
   drag: null, wheelAcc: 0, lastTurn: 0, autoTimer: null, sleepTimer: null, readTimer: null, selTimer: 0,
   srQuery: '', srHits: null, srActive: -1, srSeq: 0, srTimer: 0,
   tts: { active: false, chunks: [], qi: 0, resume: null, utt: null },
@@ -4923,6 +4969,7 @@ const Reader = {
     let idx = 0;
     const firstNl = body.indexOf('\n'); const first = firstNl < 0 ? body : body.slice(0, firstNl);
     const mk = document.createElement('i'); mk.className = 'rd-mk'; frag.appendChild(mk);
+    const mkr = document.createElement('i'); mkr.className = 'rd-mk rd-mk-r'; frag.appendChild(mkr);
     const h = document.createElement('h2'); h.className = 'rd-title'; h.textContent = ch.title; frag.appendChild(h);
     if (first.trim() === ch.title) idx = firstNl + 1;
     for (const line of body.slice(idx).split('\n')) {
@@ -4951,20 +4998,54 @@ const Reader = {
        否则两栏之间空得能跑马；按比例收窄到 40–88px，像书的中缝。
        两列加缝正好铺满版心，翻页位移仍是一屏 = 版心 + 缝，step / pageOf 都不用改。
        列宽不足 240px 时（窄屏、大边距）自动退回单栏，不硬挤 */
-    R.pw = flow.clientWidth;
+    /* 竖排时 flow 是 max-content（整章所有列加起来那么宽），不能拿它当版心，
+       改从 viewport 的内容盒量。横排照旧用 flow 的 clientWidth */
+    const vtext = R.vtext();
+    R.pw = vtext
+      ? vp.clientWidth - parseFloat(getComputedStyle(vp).paddingLeft) - parseFloat(getComputedStyle(vp).paddingRight)
+      : flow.clientWidth;
     flow.style.columnGap = '';                       // 先清掉上次写的中缝，量回 CSS 里那个基准 gap
     const baseGap = parseFloat(getComputedStyle(flow).columnGap) || 0;
     const seam = Math.round(clamp(baseGap * 0.32, 40, 88));
-    const two = R.mode() !== 'scroll' && s.twoCol && (R.pw - seam) / 2 >= 240;
+    // 竖排没有双栏：列本身就是从右往左排的，「两列并排」在这里没有意义
+    const two = !vtext && R.mode() !== 'scroll' && s.twoCol && (R.pw - seam) / 2 >= 240;
     if (two) flow.style.columnGap = seam + 'px';
     R.gap = parseFloat(getComputedStyle(flow).columnGap) || 0;
     R.step = R.pw + R.gap;
     R.cols = two ? 2 : 1;
+    // 竖排算页号时的容差：半个行距（行盒比字宽，列首的字内缩了这么多）
+    R.tol = Math.max(2, s.size * s.lh * 0.5);
     $('#reader').dataset.cols = String(R.cols);
     flow.style.setProperty('--rd-pw', (two ? (R.pw - R.gap) / 2 : R.pw) + 'px');
-    if (R.mode() === 'scroll') { const sh = flow.scrollHeight + parseFloat(getComputedStyle(vp).paddingTop) + parseFloat(getComputedStyle(vp).paddingBottom); R.pages = Math.max(1, Math.ceil((sh - vp.clientHeight + 1) / Math.max(1, vp.clientHeight * 0.9)) + 1); requestAnimationFrame(() => { queueEdges(); GLASS.sync(); }); return; }
-    let pages = Math.round((flow.scrollWidth + R.gap) / R.step);
-    pages = Math.max(pages, R.offsetPage(R.bodyLen) + 1, 1); R.pages = pages;
+    if (R.mode() === 'scroll') {
+      flow.style.width = '';
+      const sh = flow.scrollHeight + parseFloat(getComputedStyle(vp).paddingTop) + parseFloat(getComputedStyle(vp).paddingBottom);
+      R.pages = Math.max(1, Math.ceil((sh - vp.clientHeight + 1) / Math.max(1, vp.clientHeight * 0.9)) + 1);
+      requestAnimationFrame(() => { queueEdges(); GLASS.sync(); }); return;
+    }
+    if (vtext) {
+      /* 竖排的列是沿横向生成的，容器宽度必须给够——不够时浏览器不再生成新列，
+         而是把剩下的字直接往列底下溢出，那就不是分页了。
+         做法：先缩到「一列宽」量出内容总长（此时超出的部分往下溢出，scrollHeight 就是总长），
+         再按需要的列数把宽度精确写死。两趟布局换来的是列宽、页号都可控 */
+      flow.style.width = R.pw + 'px';
+      const need = flow.scrollHeight;
+      const chh = Math.max(1, flow.clientHeight);
+      const cols = Math.max(1, Math.ceil(need / chh - 1e-3));
+      R.flowW = cols * R.step - R.gap;
+      flow.style.width = R.flowW + 'px';
+      // 页数以「最后一个字落在第几列」为准：按总长估出来的列数偶尔会多出一列，
+      // 那一列是全空的，别让读者在上面点到发愣
+      R.pages = Math.max(1, R.offsetPage(R.bodyLen) + 1);
+      /* TODO（竖排后优化）：浏览器实际用的列宽和 column-width 会差几像素，
+         累积到后面几页就变成「正文整体左移」。现在靠 .rd-viewport 裁到版心兜住，
+         看起来是干净的一列；要彻底准，得在 layout 之后量一次真实列距再回填 step */
+    } else {
+      flow.style.width = '';
+      R.flowW = flow.scrollWidth;
+      let pages = Math.round((flow.scrollWidth + R.gap) / R.step);
+      pages = Math.max(pages, R.offsetPage(R.bodyLen) + 1, 1); R.pages = pages;
+    }
     requestAnimationFrame(() => { queueEdges(); GLASS.sync(); });
   },
   resize() {
@@ -4978,6 +5059,8 @@ const Reader = {
      原点在阅读器左上角（转之前那个左上角），x 向右、y 向下，单位仍是 CSS 像素。
      旋转是绕视口中心做的，所以反变换也以视口中心为原点。 */
   rot() { return normRot(S.cfg.settings.rot); },
+  /* 竖排只在分页下成立：列是横向排的，纵向滚动没地方滚 */
+  vtext() { return !!S.cfg.settings.vtext && this.mode() !== 'scroll'; },
   frame() { const rot = this.rot(); const swap = rot % 180 !== 0; return { rot, swap, w: swap ? innerHeight : innerWidth, h: swap ? innerWidth : innerHeight }; },
   // 屏幕向量 → 局部向量（方向键、滚轮、拖拽都走这里）
   rotVec(dx, dy) {
@@ -5008,7 +5091,14 @@ const Reader = {
   },
   pageOf(p, k) {
     const R = this; const r = R.charRect(p, k);
-    // 没转的时候照旧用屏幕坐标（最精确，也不引入额外计算）
+    /* 竖排：列从右往左排，页号按「版心右边缘 - 这个字的右边」算。
+       每列第一行的字并不贴着列的右边界，而是内缩了半个行距（行盒比字宽），
+       直接 floor 会把它算进上一页，所以加半个行距的容差；容差远小于列缝，不会串页 */
+    if (R.vtext()) {
+      const mk = $('#r-flow .rd-mk-r');
+      const right = mk ? R.rectLocal(mk).right : R.rectLocal(r).right;
+      return Math.max(0, Math.floor((right - R.rectLocal(r).right + (R.tol || 0)) / R.step + 1e-3));
+    }
     if (!R.rot()) { const f = $('#r-flow').getBoundingClientRect(); return Math.max(0, Math.floor((r.left - f.left) / R.step + 1e-3)); }
     // 转过之后：用 flow 里的零点标记当版心左边缘。为什么不直接用 flow 的 rect——
     // 旋转后它是整个容器的大外接框；也不能用「翻页位移 + 页边距」——翻页动画进行中
@@ -5056,8 +5146,14 @@ const Reader = {
   /* 直接写 inline transform：改 --rd-tx 会让整棵 flow 子树（几千个节点）重算样式，
      长章节拖动时每次 pointermove 都卡一下 */
   setTx(px) { const f = $('#r-flow'); this.tx = px; if (f) f.style.transform = 'translateX(' + px + 'px)'; },
+  /* 翻页位移的基准：横排第 0 页在 0，往后每页往左推一屏；
+     竖排的列是从右往左排的，整块比一屏宽得多，所以先把整块的右边缘对齐到版心右边
+     （负得很多），再往右推才是一页页往前走 */
+  baseTx(page = this.page) { return this.vtext() ? (this.pw - this.flowW) + page * this.step : -page * this.step; },
+  /* 拖拽时的位移：adv 是「朝下一页拖了多少」，横排往左拖是前进，竖排往右拖是前进 */
+  txFor(adv) { return this.baseTx() + (this.vtext() ? adv : -adv); },
   applyPage(instant) {
-    const R = this; const flow = $('#r-flow'); const tx = -R.page * R.step;
+    const R = this; const flow = $('#r-flow'); const tx = R.baseTx();
     if (instant || reduceMotion.matches) { flow.classList.add('no-anim'); R.setTx(tx); void flow.offsetWidth; flow.classList.remove('no-anim'); }
     else R.setTx(tx);
     R.updateUI();
@@ -5381,7 +5477,10 @@ const Reader = {
     body.innerHTML = `
       <div class="set-group"><h4>${ic('sun')} 背景${s.autoTheme === false ? `<button class="linkbtn" id="follow-mode" title="界面切到深色时，纸张也一起变深">跟随界面</button>` : ''}</h4><div class="sws">${themes.map((t) => `<button class="sw" data-th="${t.id}" aria-pressed="${t.id === s.theme}" title="${t.name}" style="--sw:${t.bg};--sw-fg:${DARK_THEMES.includes(t.id) ? '#eee' : '#333'}"><i></i></button>`).join('')}</div>
         <div class="set-row" style="margin-top:10px;gap:8px"><button class="btn btn--sm" id="bg-add">${ic('plus')} 导入背景图</button>${s.bgId ? `<button class="btn btn--sm" id="bg-del">移除</button>` : ''}</div>
-        ${s.bgId ? slider('bgAlpha', '图片透明度', 5, 100, 5, Math.round((s.bgAlpha || 0) * 100), (v) => v, '%') + slider('bgSat', '饱和度', 0, 200, 10, s.bgSat, (v) => v, '%') + '<div class="panel-tip">图片垫在纸色之上、文字之下。透明度低时纸色透出来当蒙版，深色纸配亮图建议压到 30% 以下。</div>' : ''}</div>
+        ${s.bgId ? slider('bgAlpha', '图片透明度', 5, 100, 5, Math.round((s.bgAlpha || 0) * 100), (v) => v, '%') + slider('bgSat', '饱和度', 0, 200, 10, s.bgSat, (v) => v, '%')
+          + `<div class="set-row"><label>方向</label><div class="seg" id="bgRot">${[0, 90, 180, 270].map((d) => `<button data-v="${d}" aria-pressed="${normRot(s.bgRot || 0) === d}">${d}°</button>`).join('')}</div></div>`
+          + slider('bgBlur', '高斯模糊', 0, 40, 1, s.bgBlur, (v) => v, 'px')
+          + '<div class="panel-tip">图片垫在纸色之上、文字之下。透明度低时纸色透出来当蒙版，深色纸配亮图建议压到 30% 以下；模糊会把线条和明暗揉开，相当于给文字铺一层磨砂底。</div>' : ''}</div>
       <div class="set-group"><h4>${ic('type')} 字体</h4><div class="set-row"><div class="fonts">${Object.entries(FONTS).map(([k, f]) => `<button class="fchip" data-f="${k}" aria-pressed="${k === s.font}" style="font-family:${esc(f.family)}" title="切换为${f.name}">${f.name}</button>`).join('')}${CUSTOM_FONTS.map((f) => `<button class="fchip fchip--custom" data-f="${f.id}" aria-pressed="${f.id === s.font}" style="font-family:${esc(fontFamilyOf(f.id))}" title="${esc(f.name)}（本机导入）"><span class="fname">${esc(f.name)}</span><span class="fchip-x" data-fdel="${f.id}" role="button" aria-label="删除这个字体">×</span></button>`).join('')}<button class="fchip fchip--add" id="font-add" title="导入本机的 ttf / otf / woff 字体">＋ 自定义</button>${canLocalFonts() ? `<button class="fchip" id="font-sys" title="从这台电脑已安装的字体里选">系统字体</button>` : ''}</div></div>
         <div class="set-row" style="margin-top:10px"><button class="stepbtn" id="sz-minus">${ic('minus')}</button>${slider('sz', '字号', 13, 32, 1, s.size, (v) => v, 'px')}<button class="stepbtn" id="sz-plus">${ic('plus')}</button></div>
         ${slider('lh', '行距', 1.3, 2.6, 0.05, s.lh, (v) => (+v).toFixed(2), '')}
@@ -5389,7 +5488,8 @@ const Reader = {
         ${slider('ls', '字距', 0, 0.2, 0.01, s.ls, (v) => Math.round(v * 100), '')}
         ${slider('textAlpha', '文字透明度', 20, 100, 5, s.textAlpha, (v) => v + '%', '')}</div>
       <div class="set-group"><h4>${ic('align')} 行线美化</h4>
-        ${toggle('rule', '每行文字下画线', s.rule, '段与段之间留白不画，线始终贴着文字行，像稿纸')}
+        ${(s.vtext && s.mode !== 'scroll') ? '<div class="panel-tip">竖排时不画行线：稿纸线是按行高平铺的横线，竖排里「行」变成竖列，横线会横穿每一列的字。切回横排就恢复。</div>' : ''}
+        ${(s.vtext && s.mode !== 'scroll') ? '' : toggle('rule', '每行文字下画线', s.rule, '段与段之间留白不画，线始终贴着文字行，像稿纸')}
         ${s.rule ? `<div class="set-row"><label>线型</label><div class="seg" id="ruleStyle">${[{ v: 'solid', n: '实线' }, { v: 'dash', n: '虚线' }].map((o) => `<button data-v="${o.v}" aria-pressed="${o.v === (s.ruleStyle || 'solid')}">${o.n}</button>`).join('')}</div></div>
         ${slider('ruleW', '粗细', 1, 3, 1, s.ruleW, (v) => v, 'px')}
         ${slider('ruleOff', '上下偏移', -24, 24, 1, s.ruleOff, ruleOffLabel, '')}
@@ -5399,11 +5499,13 @@ const Reader = {
       <div class="set-group"><h4>${ic('move-h')} 版心与翻页</h4><div class="set-row"><label>页边距</label><div class="seg" id="margin">${[...MARGIN_NAMES, '自定义'].map((n, i) => `<button data-v="${i}" aria-pressed="${i === s.margin}">${n}</button>`).join('')}</div></div>
         ${s.margin === 3 ? `<div class="m4">${slider('m-t', '上', 0, 120, 2, m4.t, (v) => v, 'px')}${slider('m-b', '下', 0, 120, 2, m4.b, (v) => v, 'px')}${slider('m-l', '左', 0, 200, 2, m4.l, (v) => v, 'px')}${slider('m-r', '右', 0, 200, 2, m4.r, (v) => v, 'px')}</div>` : ''}
         ${seg('mode', [{ v: 'page', n: '左右分页' }, { v: 'scroll', n: '上下滚动' }], s.mode)}
+        ${seg('vtext', [{ v: 0, n: '横排' }, { v: 1, n: '竖排' }], s.vtext ? 1 : 0)}
+        <div class="panel-tip">竖排是文字从上往下、行从右往左，一屏一列，← 和 ↓ 都是下一页。竖排只用在「左右分页」，切到上下滚动会自动回到横排。</div>
         <div class="set-row"><label>首行缩进</label><div class="seg" id="indent">${[[2, '不变'], [0, '减缩进'], [4, '加缩进']].map(([v, n]) => `<button data-v="${v}" aria-pressed="${(s.indent == null ? 2 : s.indent) === v}">${n}</button>`).join('')}</div></div>
         <div class="panel-tip">不变 = 首行空两个字（默认）；减缩进 = 顶格；加缩进 = 空四个字。只动每段第一行，后面各行不跟着变。</div>
         ${toggle('anim', '翻页过渡动画', s.anim === 'slide', '关闭后翻页更干脆')}
         ${toggle('glass', '玻璃折射', s.glass && GLASS.ok, GLASS.ok ? '栏边把掠过的一行字弯一下，仅上下滚动时看得到' : '这台浏览器不支持，开了也不会生效')}
-        ${toggle('twoCol', '双栏排版', s.twoCol, '左右分页时一屏排两列，像摊开的书；窗口太窄或切到上下滚动会自动回单栏')}
+        ${toggle('twoCol', '双栏排版', s.twoCol && !s.vtext, s.vtext ? '竖排时用不了：一屏就是一列，列本身就是从右往左排的' : '左右分页时一屏排两列，像摊开的书；窗口太窄或切到上下滚动会自动回单栏')}
         ${MOBILE ? '' : toggle('wheel', '鼠标滚轮翻页', s.wheel)}${toggle('tap', '点击两侧翻页', s.tapZone, '中间区域显示/隐藏工具栏')}</div>
       <div class="set-group"><h4>${ic('rotate')} 屏幕方向</h4>
         ${seg('rot', [{ v: 0, n: '0°' }, { v: 90, n: '90°' }, { v: 180, n: '180°' }, { v: 270, n: '270°' }], normRot(s.rot))}
@@ -5453,7 +5555,19 @@ const Reader = {
       s.margin = nv; upd(); R.renderSettings();
     });
     ['m-t', 'm-b', 'm-l', 'm-r'].forEach((id) => bindSlider(id, (v) => { s.m4 = s.m4 || m4Now(); s.m4[id.slice(2)] = v; upd(); }));
-    bindSeg('mode', (v) => { s.mode = v; upd(); });
+    bindSeg('mode', (v) => {
+      s.mode = v;
+      // 竖排只在分页下成立，切到上下滚动就自动回到横排（不然会得到一列读不下去的竖字）
+      if (v === 'scroll' && s.vtext) { s.vtext = 0; Toast.show('竖排只在左右分页下有效，已切回横排'); }
+      upd(); R.renderSettings();
+    });
+    bindSeg('vtext', (v) => {
+      s.vtext = +v ? 1 : 0;
+      if (s.vtext && s.mode === 'scroll') { s.mode = 'page'; Toast.show('竖排要用左右分页，已切回分页'); }
+      upd(); R.renderSettings();
+    });
+    bindSeg('bgRot', (v) => { s.bgRot = normRot(v); applyBgImage(); Store.schedule(); });
+    bindSlider('bgBlur', (v) => { s.bgBlur = v; applyBgImage(); Store.schedule(); });
     bindSeg('indent', (v) => { s.indent = +v; upd(); }); bindSeg('sleep', (v) => { R.setSleep(+v); R.renderSettings(); });
     // 旋转改的是容器宽高，必须重排：先 applySettings（写 dataset/尺寸），再 layout + jump 回到原处
     bindSeg('rot', (v) => { s.rot = normRot(v); R.applySettingChange(true); R.renderSettings(); });
@@ -5560,7 +5674,7 @@ const Reader = {
   bind() {
     const R = this; const rd = $('#reader'); const vp = $('#r-viewport'); const flow = $('#r-flow');
     $('#r-back').addEventListener('click', () => R.close());
-    $('#r-edge-l').addEventListener('click', () => R.prev()); $('#r-edge-r').addEventListener('click', () => R.next());
+    $('#r-edge-l').addEventListener('click', () => (R.vtext() ? R.next() : R.prev())); $('#r-edge-r').addEventListener('click', () => (R.vtext() ? R.prev() : R.next()));
     $('#r-prevch').addEventListener('click', () => { R.ci > 0 ? R.loadChapter(R.ci - 1, 0) : Toast.show('已经是第一章了'); });
     $('#r-nextch').addEventListener('click', () => { R.ci < R.data().chapters.length - 1 ? R.loadChapter(R.ci + 1, 0) : Toast.show('已经是最后一章了'); });
     $('#r-range').addEventListener('input', (e) => { setRangeFill(e.target); const p = +e.target.value; R.stopTTS();
@@ -5602,21 +5716,25 @@ const Reader = {
       const d = R.drag; if (!d) return;
       // 旋转后屏幕上的横拖可能是局部竖拖，方向先换算：d.ax/ay 存屏幕原始位移，dx/dy 是局部位移
       const [dx, dy] = R.rotVec(e.clientX - d.x, e.clientY - d.y);
+      // 换算成「朝下一页拖了多少」：横排往左拖是前进，竖排（列从右往左排）往右拖是前进
+      const adv = R.vtext() ? dx : -dx;
       if (R.mode() !== 'page' || !d.draggable) return;
       if (!d.moved && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) * 1.2) { d.moved = true; flow.classList.add('no-anim'); getSelection().removeAllRanges(); R.hideSel(); }
-      if (d.moved) { const lim = R.step * 0.6; const off = (R.page === 0 && dx > 0) || (R.page >= R.pages - 1 && dx < 0) ? dx * 0.25 : dx; R.setTx(-R.page * R.step + clamp(off, -lim, lim)); }
+      if (d.moved) { const lim = R.step * 0.6; const off = (R.page === 0 && adv < 0) || (R.page >= R.pages - 1 && adv > 0) ? adv * 0.25 : adv; R.setTx(R.txFor(clamp(off, -lim, lim))); }
     });
     const endDrag = (e) => {
       const d = R.drag; if (!d) return; R.drag = null;
-      if (d.moved) { flow.classList.remove('no-anim'); const dx = R.rotVec(e.clientX - d.x, e.clientY - d.y)[0]; const v = dx / Math.max(1, Date.now() - d.t);
-        if (dx < -R.step * 0.12 || v < -0.5) R.next(); else if (dx > R.step * 0.12 || v > 0.5) R.prev(); else R.applyPage(); return; }
+      if (d.moved) { flow.classList.remove('no-anim'); const ldx = R.rotVec(e.clientX - d.x, e.clientY - d.y)[0]; const adv = R.vtext() ? ldx : -ldx; const v = adv / Math.max(1, Date.now() - d.t);
+        if (adv > R.step * 0.12 || v > 0.5) R.next(); else if (adv < -R.step * 0.12 || v < -0.5) R.prev(); else R.applyPage(); return; }
       if (e.type !== 'pointerup') return;
       if ($('.sel-pop', rd)) { R.hideSel(); return; }
       const sel2 = getSelection(); if (d.hadSel || (sel2 && !sel2.isCollapsed && sel2.rangeCount && vp.contains(sel2.getRangeAt(0).commonAncestorContainer))) { getSelection().removeAllRanges(); return; }
       if (!S.cfg.settings.tapZone) { R.setChrome(!R.chromeOff); return; }
       // 点击区按「局部左右」判定：旋转 90 度后屏幕左边是版的底边，不能拿 clientX 直接比
+      // 竖排是往左推进的，所以左边是下一页、右边是上一页
       const pt = R.toLocal(e.clientX, e.clientY); const f = R.frame(); const fx = pt.x / f.w;
-      if (fx < 0.3) R.prev(); else if (fx > 0.7) R.next(); else R.setChrome(!R.chromeOff);
+      const v = R.vtext();
+      if (v ? fx > 0.7 : fx < 0.3) R.prev(); else if (v ? fx < 0.3 : fx > 0.7) R.next(); else R.setChrome(!R.chromeOff);
     };
     vp.addEventListener('pointerup', endDrag); vp.addEventListener('pointercancel', endDrag);
     vp.addEventListener('wheel', (e) => {
@@ -5644,8 +5762,10 @@ const Reader = {
       if (dir) {
         e.preventDefault();
         const [lx, ly] = R.rotVec(dir[0], dir[1]);
+        // 竖排的阅读顺序是「往下，再往左」，所以 ← 和 ↓ 都是下一页
+        const fwd = R.vtext() ? (ly - lx) : (lx + ly);
         if (R.mode() === 'scroll' && ly) vp.scrollBy({ top: ly * 60, behavior: 'smooth' });
-        else if (lx > 0 || ly > 0) R.next(); else R.prev();
+        else if (fwd > 0) R.next(); else R.prev();
       }
       else if (k === 'PageDown' || k === ' ') { e.preventDefault(); R.next(); }
       else if (k === 'PageUp') { e.preventDefault(); R.prev(); }
