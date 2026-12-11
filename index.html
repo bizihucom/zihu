@@ -1252,6 +1252,8 @@ html[data-wide] .wrap { max-width: none; }
   isolation: isolate;   /* 让背景图层能待在本元素内部（z-index:-1），不跑到阅读器外面去 */
   font-family: var(--rd-font, var(--font-serif)); font-size: var(--rd-size, 18px); line-height: var(--rd-lh, 1.9); letter-spacing: var(--rd-ls, 0em);
   animation: reader-in var(--modal-open-dur) var(--modal-ease) both;
+  /* 旋转只用 transform 转整个容器，分页/行线/版心全活在旋转后的局部坐标系里，引擎一行不用改 */
+  transform: rotate(var(--rd-rot, 0deg));
   --rd-pl: 72px; --rd-pr: 72px; --rd-pt: 64px; --rd-pb: 58px;
   --rd-gap: calc(var(--rd-pl) + var(--rd-pr) + 24px); --rd-pp: .9em;
   --rd-bar-bg: color-mix(in oklch, var(--rd-bg) 80%, transparent);
@@ -1261,7 +1263,17 @@ html[data-wide] .wrap { max-width: none; }
   --rd-prog-h: calc(var(--rd-prog-dot) + var(--rd-prog-pad) * 2);
   --shadow-1: 0 1px 2px rgb(0 0 0 / .12); --shadow-2: 0 2px 6px rgb(0 0 0 / .14), 0 14px 36px rgb(0 0 0 / .28);
 }
-@keyframes reader-in { from { opacity: 0; transform: scale(.985); } to { opacity: 1; transform: none; } }
+/* 进场动画只用 scale 属性，不碰 transform —— transform 留给旋转，两者互不覆盖
+   （animation ... both 会把最后一个关键帧一直挂着，若关键帧里写 transform 就会压掉旋转） */
+@keyframes reader-in { from { opacity: 0; scale: .985; } to { opacity: 1; scale: 1; } }
+/* 旋转 90/270：宽高互换，绕视口中心转，原地占满屏幕。
+   宽高用 JS 量出来的像素（--rd-frame-w/h），不用 100vh/100vw——手机上 vh 是「最大视口」，
+   地址栏一收就把画面顶出去 */
+.reader[data-rot="90"], .reader[data-rot="270"] {
+  top: 50%; left: 50%; right: auto; bottom: auto;
+  width: var(--rd-frame-w, 100vh); height: var(--rd-frame-h, 100vw);
+  transform: translate(-50%, -50%) rotate(var(--rd-rot, 90deg));
+}
 /* 自定义背景图：单独一层垫在纸色之上、文字之下。
    饱和度只加在这一层——加在 .reader 上会把正文一起变灰 */
 .rd-bgimg {
@@ -1270,7 +1282,7 @@ html[data-wide] .wrap { max-width: none; }
   opacity: var(--rd-bgimg-a, 0); filter: saturate(var(--rd-bgimg-s, 100%));
 }
 .reader.is-leaving { animation: reader-out var(--modal-close-dur) var(--modal-ease) both; }
-@keyframes reader-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: scale(1.01); } }
+@keyframes reader-out { from { opacity: 1; scale: 1; } to { opacity: 0; scale: 1.01; } }
 
 .rd-viewport { position: relative; flex: 1; min-height: 0; overflow: hidden; padding: var(--rd-pt) var(--rd-pr) var(--rd-pb) var(--rd-pl); user-select: text; -webkit-user-select: text; cursor: default; }
 .reader[data-mode="scroll"] .rd-viewport { overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; }
@@ -1289,6 +1301,9 @@ html[data-wide] .wrap { max-width: none; }
 }
 .rd-flow.no-anim, .reader[data-anim="none"] .rd-flow { transition: none; }
 .reader[data-mode="scroll"] .rd-flow { height: auto; column-width: auto; column-gap: normal; columns: auto; transform: none !important; transition: none; }
+/* 版心零点：0×0 的绝对定位标记，跟着 flow 一起被 translate。
+   旋转后算页号要一个「版心左边缘」，flow 自己的 rect 转过之后是整块大框，用不了 */
+.rd-mk { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
 .rd-flow p { margin: 0 0 var(--rd-pp); text-indent: 2em; orphans: 2; widows: 2; }
 /* 正文文字透明度：与纸张底色混合而非配透明，这样开行线时不会透出底线、换纸色也自动跟着变 */
 .reader[data-text-alpha] .rd-flow { color: color-mix(in oklch, var(--rd-fg) calc(var(--rd-text-alpha) * 1%), var(--rd-bg)); }
@@ -1409,7 +1424,7 @@ html[data-wide] .wrap { max-width: none; }
 /* ---------- 8. 阅读器：侧面板 ---------- */
 .rd-panel {
   position: absolute; top: 53px; bottom: var(--rd-bbh, 96px); z-index: 8;
-  width: min(380px, 92vw);
+  width: min(380px, calc(var(--rd-frame-w, 100vw) * .92));
   display: flex; flex-direction: column;
   background: var(--rd-panel-bg); color: var(--rd-fg);
   font-family: var(--font-sans); font-size: 14px; letter-spacing: 0; line-height: 1.5;
@@ -1617,7 +1632,7 @@ html[data-wide] .wrap { max-width: none; }
   .rd-bar--top { padding: 0 8px; }
   .rd-bar--bottom { padding: 4px 12px 8px; }
   .rd-actions .rbtn { min-width: 48px; font-size: 11px; padding: 0 6px; }
-  .rd-panel { top: 52px; width: min(340px, 92vw); }
+  .rd-panel { top: 52px; width: min(340px, calc(var(--rd-frame-w, 100vw) * .92)); }
   .rd-status { bottom: 14px; }
   .rd-status--l { left: var(--rd-pl); }
   .rd-status--r { right: var(--rd-pr); }
@@ -2252,7 +2267,7 @@ s.parentNode.insertBefore(hm, s);
     <span class="sf-lead">纸湖是开源项目（AGPL-3.0），源码与版本更新在</span>
     <span class="sf-lead-sm">AGPL-3.0 · 源码在</span>
     <a href="https://github.com/bizihucom/zihu" target="_blank" rel="noopener noreferrer">github.com/bizihucom/zihu</a>
-    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v2.1.0</a>
+    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v2.2.0</a>
   </footer>
 </div>
 
@@ -2692,7 +2707,7 @@ const IDENT_SHOW = { seal: '印章字', text: '名称与副标题', stats: '头�
 /* ---------- 版本：跟随 GitHub 仓库的最新 tag ---------- */
 const REPO = 'bizihucom/zihu';
 const REPO_URL = 'https://github.com/' + REPO;
-const APP_VER = '2.1.0';   // 离线兜底；发新 tag 时同步这里的数字
+const APP_VER = '2.2.0';   // 离线兜底；发新 tag 时同步这里的数字
 let GH_TAG = '';
 const verText = () => GH_TAG || ('v' + APP_VER);
 const verHref = () => (GH_TAG ? `${REPO_URL}/releases/tag/${GH_TAG}` : `${REPO_URL}/releases`);
@@ -2751,7 +2766,7 @@ const DEFAULT_MODE = (() => {
 })();
 const DEFAULTS = {
   version: 1, app: '纸湖', identity: { ...IDENTITY_DEFAULTS },
-  settings: { theme: 'paper', font: 'serif', size: 18, lh: 1.9, ls: 0, pp: 0.9, margin: 2, mode: DEFAULT_MODE, anim: 'slide', ttsRate: 1, autoSec: 8, wheel: true, tapZone: true, autoTheme: true, glass: false, twoCol: false, rule: false, ruleStyle: 'solid', ruleW: 1, ruleDash: 6, ruleGap: 6, ruleAlpha: 0.18, ruleOff: -6, ruleOffVer: 2, textAlpha: 100, bgId: '', bgAlpha: 0.35, bgSat: 100 },
+  settings: { theme: 'paper', font: 'serif', size: 18, lh: 1.9, ls: 0, pp: 0.9, margin: 2, mode: DEFAULT_MODE, anim: 'slide', ttsRate: 1, autoSec: 8, wheel: true, tapZone: true, autoTheme: true, glass: false, twoCol: false, rule: false, ruleStyle: 'solid', ruleW: 1, ruleDash: 6, ruleGap: 6, ruleAlpha: 0.18, ruleOff: -6, ruleOffVer: 2, textAlpha: 100, bgId: '', bgAlpha: 0.35, bgSat: 100, rot: 0 },
   shelf: { view: 'grid', sort: 'recent', filter: 'all', theme: 'auto', skin: 'paper', mode: 'book', perPage: 200, titleStrip: '【】「」《》', fullWidth: false },
   collections: [],
   lastBook: null,
@@ -4595,9 +4610,22 @@ async function importBgImage(file) {
 }
 
 /* ===================== 阅读设置应用 ===================== */
+/* 屏幕方向只认 0 / 90 / 180 / 270 */
+function normRot(v) { const n = Math.round((+v || 0) / 90) * 90 % 360; return n < 0 ? n + 360 : n; }
+
 function applySettings() {
   const s = S.cfg.settings; const r = $('#reader');
   r.dataset.theme = s.theme; r.dataset.mode = s.mode; r.dataset.anim = s.anim;
+  /* 屏幕方向：整块阅读界面一起转（工具栏、面板都跟着转），
+     所以内部布局不为旋转改一行——只是把容器的宽高在 90/270 时互换。
+     局部坐标系的宽高存成变量，读数、点击区、面板宽度都按它们算 */
+  const rot = normRot(s.rot);
+  const swap = rot % 180 !== 0;
+  const fw = swap ? innerHeight : innerWidth, fh = swap ? innerWidth : innerHeight;
+  r.dataset.rot = String(rot);
+  r.style.setProperty('--rd-rot', rot + 'deg');
+  r.style.setProperty('--rd-frame-w', fw + 'px');
+  r.style.setProperty('--rd-frame-h', fh + 'px');
   r.style.setProperty('--rd-size', s.size + 'px'); r.style.setProperty('--rd-lh', s.lh); r.style.setProperty('--rd-ls', s.ls + 'em'); r.style.setProperty('--rd-pp', s.pp + 'em');
   r.style.setProperty('--rd-font', fontFamilyOf(s.font));
   r.dataset.textAlpha = s.textAlpha < 100 ? '1' : '0'; r.style.setProperty('--rd-text-alpha', s.textAlpha);
@@ -4703,8 +4731,8 @@ const GLASS = {
     const rd = $('#reader'); if (!rd) return;
     for (const [id, sel] of [['lg-top', '.rd-bar--top'], ['lg-bot', '.rd-bar--bottom']]) {
       const el = $(sel, rd); if (!el) continue;
-      const b = el.getBoundingClientRect();
-      const w = Math.round(b.width), h = Math.round(b.height);
+      // 用 offsetWidth/Height（不受 transform 影响），旋转后外接框的宽高是反的
+      const w = Math.round(el.offsetWidth), h = Math.round(el.offsetHeight);
       if (w < 2 || h < 2) continue;
       const r = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0;
       this.paint(id, w, h, Math.min(r, h / 2));
@@ -4734,7 +4762,12 @@ function paintScrollEdges() {
   if (barB) barB.style.setProperty('--rd-spec', (b * 0.26).toFixed(3));
 }
 const queueEdges = () => { if (!edgeRaf) edgeRaf = requestAnimationFrame(paintScrollEdges); };
-window.addEventListener('resize', () => { queueEdges(); if (GLASS.ok) GLASS.sync(); });
+window.addEventListener('resize', () => {
+  queueEdges(); if (GLASS.ok) GLASS.sync();
+  // 旋转时容器宽高是 JS 按视口算出来的固定像素，视口一变就得重算一次
+  // （ResizeObserver 盯的是容器自身，容器不会因为窗口变化而自己动）
+  if (Reader.isOpen && Reader.rot()) { applySettings(); Reader.resize(); }
+});
 /* 下边距要跟着底栏实际高度走，手机上底栏更高也不会压住最后一行；b 是底栏以上的留白 */
 function syncBottomPad() {
   const el = $('#reader'); if (!el) return;
@@ -4749,7 +4782,7 @@ function syncBottomPad() {
 const _range = document.createRange();
 const Reader = {
   isOpen: false, book: null, ci: 0, page: 0, pages: 1, offset: 0, paras: [], body: '', bodyLen: 0,
-  chapterTitle: '', pw: 0, step: 0, gap: 0, loadSeq: 0, chromeOff: false, panel: null, leftTab: 'toc',
+  chapterTitle: '', pw: 0, step: 0, gap: 0, tx: 0, loadSeq: 0, chromeOff: false, panel: null, leftTab: 'toc',
   drag: null, wheelAcc: 0, lastTurn: 0, autoTimer: null, sleepTimer: null, readTimer: null, selTimer: 0,
   srQuery: '', srHits: null, srActive: -1, srSeq: 0, srTimer: 0,
   tts: { active: false, chunks: [], qi: 0, resume: null, utt: null },
@@ -4802,6 +4835,7 @@ const Reader = {
     const paras = []; const frag = document.createDocumentFragment();
     let idx = 0;
     const firstNl = body.indexOf('\n'); const first = firstNl < 0 ? body : body.slice(0, firstNl);
+    const mk = document.createElement('i'); mk.className = 'rd-mk'; frag.appendChild(mk);
     const h = document.createElement('h2'); h.className = 'rd-title'; h.textContent = ch.title; frag.appendChild(h);
     if (first.trim() === ch.title) idx = firstNl + 1;
     for (const line of body.slice(idx).split('\n')) {
@@ -4851,13 +4885,52 @@ const Reader = {
     const anchor = R.offset; R.layout(); R.jump(anchor, { instant: true });
   },
 
+  /* ---------- 局部坐标系 ----------
+     旋转 90/180/270 后，getBoundingClientRect 给的是「转完之后的外接框」，
+     不能直接拿 left/top 相减。所以凡是比较位置的地方都换算回局部坐标：
+     原点在阅读器左上角（转之前那个左上角），x 向右、y 向下，单位仍是 CSS 像素。
+     旋转是绕视口中心做的，所以反变换也以视口中心为原点。 */
+  rot() { return normRot(S.cfg.settings.rot); },
+  frame() { const rot = this.rot(); const swap = rot % 180 !== 0; return { rot, swap, w: swap ? innerHeight : innerWidth, h: swap ? innerWidth : innerHeight }; },
+  // 屏幕向量 → 局部向量（方向键、滚轮、拖拽都走这里）
+  rotVec(dx, dy) {
+    const rot = this.rot(); if (!rot) return [dx, dy];
+    const t = rot * Math.PI / 180, c = Math.round(Math.cos(t)), s = Math.round(Math.sin(t));
+    return [dx * c + dy * s, -dx * s + dy * c];
+  },
+  // 屏幕点 → 局部点
+  toLocal(px, py) {
+    const f = this.frame(); if (!f.rot) return { x: px, y: py };
+    const t = f.rot * Math.PI / 180, c = Math.round(Math.cos(t)), s = Math.round(Math.sin(t));
+    const dx = px - innerWidth / 2, dy = py - innerHeight / 2;
+    return { x: dx * c + dy * s + f.w / 2, y: -dx * s + dy * c + f.h / 2 };
+  },
+  // 元素的外接框 → 局部矩形（90 的整数倍旋转，外接框的角就是原框的角，投影后是准确的）
+  // 既接元素也接 DOMRect（charRect 返回的是后者）
+  rectLocal(el) {
+    const b = el.getBoundingClientRect ? el.getBoundingClientRect() : el;
+    if (!this.rot()) return { left: b.left, top: b.top, right: b.right, bottom: b.bottom };
+    const a = this.toLocal(b.left, b.top), c = this.toLocal(b.right, b.bottom);
+    return { left: Math.min(a.x, c.x), top: Math.min(a.y, c.y), right: Math.max(a.x, c.x), bottom: Math.max(a.y, c.y) };
+  },
   /* ---------- 位置换算 ---------- */
   charRect(p, k) {
     k = k >= p.len ? p.len - 1 : k; if (k < 0) k = 0;
     _range.setStart(p.node, k); _range.setEnd(p.node, Math.min(k + 1, p.len));
     const rects = _range.getClientRects(); return rects.length ? rects[0] : _range.getBoundingClientRect();
   },
-  pageOf(p, k) { const r = this.charRect(p, k); const f = $('#r-flow').getBoundingClientRect(); return Math.max(0, Math.floor((r.left - f.left) / this.step + 1e-3)); },
+  pageOf(p, k) {
+    const R = this; const r = R.charRect(p, k);
+    // 没转的时候照旧用屏幕坐标（最精确，也不引入额外计算）
+    if (!R.rot()) { const f = $('#r-flow').getBoundingClientRect(); return Math.max(0, Math.floor((r.left - f.left) / R.step + 1e-3)); }
+    // 转过之后：用 flow 里的零点标记当版心左边缘。为什么不直接用 flow 的 rect——
+    // 旋转后它是整个容器的大外接框；也不能用「翻页位移 + 页边距」——翻页动画进行中
+    // 字符还在滑动，用目标位移会和正在动的位置对不上。标记和字符一起被 translate，
+    // 相减就把位移和动画相位都抵消掉了
+    const mk = $('#r-flow .rd-mk');
+    const left = mk ? R.rectLocal(mk).left : (parseFloat(getComputedStyle($('#r-viewport')).paddingLeft) || 0) + (R.tx || 0);
+    return Math.max(0, Math.floor((R.rectLocal(r).left - left) / R.step + 1e-3));
+  },
   findPara(off) { const P = this.paras; let lo = 0, hi = P.length - 1, ans = P[0]; while (lo <= hi) { const mid = (lo + hi) >> 1; if (P[mid].start <= off) { ans = P[mid]; lo = mid + 1; } else hi = mid - 1; } return ans; },
   offsetPage(off) { const R = this; if (!R.paras.length) return 0; const p = R.findPara(clamp(off, 0, R.bodyLen)); return R.pageOf(p, clamp(off - p.start, 0, p.len - 1)); },
   pageStart(page) {
@@ -4871,15 +4944,20 @@ const Reader = {
   scrollTopFor(off) {
     const R = this; const vp = $('#r-viewport'); if (!R.paras.length) return 0;
     const p = R.findPara(clamp(off, 0, R.bodyLen)); const r = R.charRect(p, clamp(off - p.start, 0, p.len - 1));
-    return Math.max(0, r.top - vp.getBoundingClientRect().top + vp.scrollTop - parseFloat(getComputedStyle(vp).paddingTop) - 2);
+    // 滚动沿的是局部 y 轴：转过之后屏幕上往下 = 局部往左，先换回局部坐标再算
+    const top = R.rot() ? R.rectLocal(r).top : r.top - vp.getBoundingClientRect().top;
+    return Math.max(0, top + vp.scrollTop - parseFloat(getComputedStyle(vp).paddingTop) - 2);
   },
   offsetAtTop() {
     const R = this; const vp = $('#r-viewport'); if (!R.paras.length) return 0;
-    const th = vp.getBoundingClientRect().top + parseFloat(getComputedStyle(vp).paddingTop) + 8;
+    const rot = R.rot();
+    // 转过之后「顶部」不再是屏幕顶部，改用局部坐标里的顶边（阅读器局部原点）
+    const th = (rot ? 0 : vp.getBoundingClientRect().top) + parseFloat(getComputedStyle(vp).paddingTop) + 8;
+    const topOf = (el) => (rot ? R.rectLocal(el).top : el.getBoundingClientRect().top);
     const P = R.paras; let lo = 0, hi = P.length - 1, ans = -1;
-    while (lo <= hi) { const mid = (lo + hi) >> 1; if (R.charRect(P[mid], 0).top < th) { ans = mid; lo = mid + 1; } else hi = mid - 1; }
+    while (lo <= hi) { const mid = (lo + hi) >> 1; if (topOf(R.charRect(P[mid], 0)) < th) { ans = mid; lo = mid + 1; } else hi = mid - 1; }
     if (ans < 0) return 0; const p = P[ans];
-    let a = 0, b = p.len - 1; while (a < b) { const mid = (a + b) >> 1; if (R.charRect(p, mid).top < th) a = mid + 1; else b = mid; }
+    let a = 0, b = p.len - 1; while (a < b) { const mid = (a + b) >> 1; if (topOf(R.charRect(p, mid)) < th) a = mid + 1; else b = mid; }
     return p.start + a;
   },
   jump(off, { instant = false } = {}) {
@@ -4890,7 +4968,7 @@ const Reader = {
   },
   /* 直接写 inline transform：改 --rd-tx 会让整棵 flow 子树（几千个节点）重算样式，
      长章节拖动时每次 pointermove 都卡一下 */
-  setTx(px) { const f = $('#r-flow'); if (f) f.style.transform = 'translateX(' + px + 'px)'; },
+  setTx(px) { const f = $('#r-flow'); this.tx = px; if (f) f.style.transform = 'translateX(' + px + 'px)'; },
   applyPage(instant) {
     const R = this; const flow = $('#r-flow'); const tx = -R.page * R.step;
     if (instant || reduceMotion.matches) { flow.classList.add('no-anim'); R.setTx(tx); void flow.offsetWidth; flow.classList.remove('no-anim'); }
@@ -5058,7 +5136,8 @@ const Reader = {
     $$('.srl button[data-i]').forEach((b) => b.classList.toggle('is-active', +b.dataset.i === R.srActive));
     R.updateSrPos();
     const cur = $('.srl button.is-active'); if (!cur || !body) return;
-    const r = cur.getBoundingClientRect(), br = body.getBoundingClientRect();
+    // 面板里这块也会跟着旋转，比较上下必须用局部坐标
+    const r = R.rectLocal(cur), br = R.rectLocal(body);
     if (r.top < br.top || r.bottom > br.bottom) body.scrollTop += r.top - br.top - 48;
   },
   nextHit(dir) {
@@ -5132,7 +5211,7 @@ const Reader = {
   showSel() {
     const R = this; const info = R.selOffset(); if (!info) { R.hideSel(); return; }
     const sel = getSelection(); const rects = sel.getRangeAt(0).getClientRects(); if (!rects.length) { R.hideSel(); return; }
-    const rd = $('#reader'); const rr = rd.getBoundingClientRect();
+    const rd = $('#reader');
     let pop = $('.sel-pop', rd); if (!pop) { pop = document.createElement('div'); pop.className = 'sel-pop t-dropdown'; pop.innerHTML = `<button data-a="bm">${ic('bookmark')}书签</button><button data-a="ex">${ic('quote')}书摘</button><button data-a="copy">${ic('copy')}复制</button><button data-a="speak">${ic('headphones')}朗读</button>`;
       pop.addEventListener('mousedown', (e) => e.preventDefault());
       pop.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; const a = b.dataset.a; const text = getSelection().toString();
@@ -5143,11 +5222,16 @@ const Reader = {
         getSelection().removeAllRanges(); R.hideSel(); });
       rd.appendChild(pop); }
     const first = rects[0], last = rects[rects.length - 1];
-    const cx = (Math.max(first.left, rr.left) + Math.min(last.right, rr.right)) / 2 - rr.left;
+    /* 弹层挂在 .reader 里，所以坐标必须用局部系：旋转后 rr 是外接框，宽高和 left/top 都不能直接用 */
+    const f = R.frame();
+    const f1 = R.toLocal(first.left, first.top), f1b = R.toLocal(first.right, first.bottom);
+    const l1 = R.toLocal(last.left, last.top), l1b = R.toLocal(last.right, last.bottom);
+    const selTop = Math.min(f1.y, f1b.y), selBottom = Math.max(l1.y, l1b.y);
+    const cx = (Math.max(f1.x, f1b.x, 0) + Math.min(l1.x, l1b.x, f.w)) / 2;
     pop.style.left = '0px'; pop.style.top = '0px'; pop.style.visibility = 'hidden'; pop.classList.add('is-open'); pop.setAttribute('data-origin', 'bottom-center');
     const w = pop.offsetWidth, h = pop.offsetHeight;
-    let x = clamp(cx - w / 2, 8, rr.width - w - 8); let y = first.top - rr.top - h - 12; let origin = 'bottom-center';
-    if (y < 60) { y = last.bottom - rr.top + 12; origin = 'top-center'; }
+    let x = clamp(cx - w / 2, 8, f.w - w - 8); let y = selTop - h - 12; let origin = 'bottom-center';
+    if (y < 60) { y = selBottom + 12; origin = 'top-center'; }
     pop.style.left = x + 'px'; pop.style.top = y + 'px'; pop.style.visibility = ''; pop.setAttribute('data-origin', origin);
     pop.style.setProperty('--ax', clamp(cx - x, 14, w - 14) + 'px');
   },
@@ -5232,6 +5316,9 @@ const Reader = {
         ${toggle('glass', '玻璃折射', s.glass && GLASS.ok, GLASS.ok ? '栏边把掠过的一行字弯一下，仅上下滚动时看得到' : '这台浏览器不支持，开了也不会生效')}
         ${toggle('twoCol', '双栏排版', s.twoCol, '左右分页时一屏排两列，像摊开的书；窗口太窄或切到上下滚动会自动回单栏')}
         ${MOBILE ? '' : toggle('wheel', '鼠标滚轮翻页', s.wheel)}${toggle('tap', '点击两侧翻页', s.tapZone, '中间区域显示/隐藏工具栏')}</div>
+      <div class="set-group"><h4>${ic('rotate')} 屏幕方向</h4>
+        ${seg('rot', [{ v: 0, n: '0°' }, { v: 90, n: '90°' }, { v: 180, n: '180°' }, { v: 270, n: '270°' }], normRot(s.rot))}
+        <div class="panel-tip">整个界面一起转，方便把手机或平板横过来、或者躺着看。转 90 / 270 度时左页边就是屏幕下边，方向键和滚轮会跟着屏幕走。</div></div>
       <div class="set-group"><h4>${ic('headphones')} 朗读</h4>${slider('rate', '语速', 0.5, 2, 0.1, s.ttsRate, (v) => (+v).toFixed(1), '×')}
         <div class="set-row"><label>音色</label><select class="field" id="voice" style="height:32px;font-size:12px"></select></div>
         <div class="set-row"><button class="btn btn--sm" id="tts-now">${ic('play')} 从当前位置朗读</button></div></div>
@@ -5263,6 +5350,8 @@ const Reader = {
     });
     ['m-t', 'm-b', 'm-l', 'm-r'].forEach((id) => bindSlider(id, (v) => { s.m4 = s.m4 || m4Now(); s.m4[id.slice(2)] = v; upd(); }));
     bindSeg('mode', (v) => { s.mode = v; upd(); }); bindSeg('sleep', (v) => { R.setSleep(+v); R.renderSettings(); });
+    // 旋转改的是容器宽高，必须重排：先 applySettings（写 dataset/尺寸），再 layout + jump 回到原处
+    bindSeg('rot', (v) => { s.rot = normRot(v); R.applySettingChange(true); R.renderSettings(); });
     const bindToggle = (id, fn) => { const b = $('#' + id); if (!b) return; b.addEventListener('click', () => { b.classList.add('is-init'); const on = b.dataset.on !== 'true'; b.dataset.on = on; fn(on); }); };
     bindToggle('anim', (on) => { s.anim = on ? 'slide' : 'none'; applySettings(); Store.schedule(); }); bindToggle('wheel', (on) => { s.wheel = on; Store.schedule(); }); bindToggle('tap', (on) => { s.tapZone = on; Store.schedule(); });
     bindToggle('glass', (on) => { s.glass = on; applyGlass(); Store.schedule(); });
@@ -5380,20 +5469,23 @@ const Reader = {
       try { vp.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
     });
     vp.addEventListener('pointermove', (e) => {
-      const d = R.drag; if (!d) return; const dx = e.clientX - d.x, dy = e.clientY - d.y;
+      const d = R.drag; if (!d) return;
+      // 旋转后屏幕上的横拖可能是局部竖拖，方向先换算：d.ax/ay 存屏幕原始位移，dx/dy 是局部位移
+      const [dx, dy] = R.rotVec(e.clientX - d.x, e.clientY - d.y);
       if (R.mode() !== 'page' || !d.draggable) return;
       if (!d.moved && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) * 1.2) { d.moved = true; flow.classList.add('no-anim'); getSelection().removeAllRanges(); R.hideSel(); }
       if (d.moved) { const lim = R.step * 0.6; const off = (R.page === 0 && dx > 0) || (R.page >= R.pages - 1 && dx < 0) ? dx * 0.25 : dx; R.setTx(-R.page * R.step + clamp(off, -lim, lim)); }
     });
     const endDrag = (e) => {
       const d = R.drag; if (!d) return; R.drag = null;
-      if (d.moved) { flow.classList.remove('no-anim'); const dx = e.clientX - d.x; const v = dx / Math.max(1, Date.now() - d.t);
+      if (d.moved) { flow.classList.remove('no-anim'); const dx = R.rotVec(e.clientX - d.x, e.clientY - d.y)[0]; const v = dx / Math.max(1, Date.now() - d.t);
         if (dx < -R.step * 0.12 || v < -0.5) R.next(); else if (dx > R.step * 0.12 || v > 0.5) R.prev(); else R.applyPage(); return; }
       if (e.type !== 'pointerup') return;
       if ($('.sel-pop', rd)) { R.hideSel(); return; }
       const sel2 = getSelection(); if (d.hadSel || (sel2 && !sel2.isCollapsed && sel2.rangeCount && vp.contains(sel2.getRangeAt(0).commonAncestorContainer))) { getSelection().removeAllRanges(); return; }
       if (!S.cfg.settings.tapZone) { R.setChrome(!R.chromeOff); return; }
-      const r = vp.getBoundingClientRect(); const fx = (e.clientX - r.left) / r.width;
+      // 点击区按「局部左右」判定：旋转 90 度后屏幕左边是版的底边，不能拿 clientX 直接比
+      const pt = R.toLocal(e.clientX, e.clientY); const f = R.frame(); const fx = pt.x / f.w;
       if (fx < 0.3) R.prev(); else if (fx > 0.7) R.next(); else R.setChrome(!R.chromeOff);
     };
     vp.addEventListener('pointerup', endDrag); vp.addEventListener('pointercancel', endDrag);
@@ -5401,6 +5493,7 @@ const Reader = {
       if (R.mode() !== 'page' || !S.cfg.settings.wheel || e.ctrlKey) return;
       e.preventDefault(); const now = Date.now();
       if (now - R.lastTurn < 450) { R.wheelAcc = 0; return; }
+      // 滚轮不做旋转换算：用户的直觉永远是「往下滚 = 往下读」，屏幕方向变了这条也不变
       R.wheelAcc += (Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : -e.deltaX) * (e.deltaMode === 1 ? 24 : 1);
       if (Math.abs(R.wheelAcc) >= 60) { R.wheelAcc > 0 ? R.next() : R.prev(); R.wheelAcc = 0; }
     }, { passive: false });
@@ -5416,10 +5509,16 @@ const Reader = {
       const tag = document.activeElement && document.activeElement.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || document.activeElement?.isContentEditable) { if (e.key === 'Escape') document.activeElement.blur(); return; }
       const k = e.key; const s = S.cfg.settings;
-      if (k === 'ArrowRight' || k === 'PageDown' || k === ' ') { e.preventDefault(); R.next(); }
-      else if (k === 'ArrowLeft' || k === 'PageUp') { e.preventDefault(); R.prev(); }
-      else if (k === 'ArrowDown') { e.preventDefault(); if (R.mode() === 'scroll') vp.scrollBy({ top: 60, behavior: 'smooth' }); else R.next(); }
-      else if (k === 'ArrowUp') { e.preventDefault(); if (R.mode() === 'scroll') vp.scrollBy({ top: -60, behavior: 'smooth' }); else R.prev(); }
+      // 方向键先换算到局部方向：屏幕往下按，在旋转 90 度时就该往版的右边走
+      const dir = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] }[k];
+      if (dir) {
+        e.preventDefault();
+        const [lx, ly] = R.rotVec(dir[0], dir[1]);
+        if (R.mode() === 'scroll' && ly) vp.scrollBy({ top: ly * 60, behavior: 'smooth' });
+        else if (lx > 0 || ly > 0) R.next(); else R.prev();
+      }
+      else if (k === 'PageDown' || k === ' ') { e.preventDefault(); R.next(); }
+      else if (k === 'PageUp') { e.preventDefault(); R.prev(); }
       else if (k === 'Escape') { if (openMenuState) closeMenu(); else if ($('#r-curtain').classList.contains('is-on')) $('#r-curtain').classList.remove('is-on'); else if (R.panel) R.closePanels(); else if (R.chromeOff) R.setChrome(false); else R.close(); }
       else if (k === 'Home' && e.ctrlKey) { R.jumpChapter(0); }
       else if (k === '+' || k === '=') { s.size = clamp(s.size + 1, 13, 32); R.applySettingChange(true); if (R.panel === 'right') R.renderSettings(); }
