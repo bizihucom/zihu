@@ -2170,6 +2170,136 @@ html.glass-refract:not([data-skin="mono"]) .rd-bar--bottom {
   backdrop-filter: url(#lg-bot) saturate(180%) blur(2px);
 }
 
+/* ---------- 第四皮肤：自定义背景（书架铺图 + 图片取色） ----------
+   图铺在最底下的 .sh-bg 上；面板 / 边框 / 文字全由 --sh-tint（图片主色）按浓度调出来的
+   透色派生。浅底还是深底看 data-shade：跟随系统时按图片平均亮度（叠上暗化后）自动挑，
+   手选浅色 / 深色时听用户的。这是书架的壳，阅读器正文配色仍归 settings.theme 管。 */
+.sh-bg { position: fixed; inset: 0; z-index: 0; display: none; overflow: hidden; pointer-events: none; background: var(--sh-canvas, #e9edf2); }
+html[data-skin="custom"] .sh-bg { display: block; }
+.sh-bg-img {
+  position: absolute; inset: 0; background-position: center; background-repeat: no-repeat; background-size: cover;
+  transform: scale(var(--sh-zoom, 1)); filter: blur(var(--sh-blur, 0px));
+}
+html[data-skin="custom"][data-fit="contain"] .sh-bg-img { background-size: contain; }
+.sh-bg-dim { position: absolute; inset: 0; background: #000; opacity: var(--sh-dim, 0); }
+html[data-skin="custom"] body::before { display: none; }
+
+html[data-skin="custom"] { --sh-tint: #7d8b99; --sh-a: 14%; --sh-a2: 26%; }
+html[data-skin="custom"][data-shade="light"] {
+  color-scheme: light;
+  --bg: transparent;
+  --surface: color-mix(in srgb, var(--sh-tint) var(--sh-a), rgb(255 255 255 / .78));
+  --surface-2: color-mix(in srgb, var(--sh-tint) var(--sh-a2), rgb(255 255 255 / .86));
+  --ink: color-mix(in srgb, var(--sh-tint) 5%, #17191e);
+  --ink-2: color-mix(in srgb, var(--sh-tint) 10%, #333842);
+  --muted: color-mix(in srgb, var(--sh-tint) 10%, #555c6a);
+  --line: color-mix(in srgb, var(--sh-tint) 22%, rgb(25 30 40 / .14));
+  --accent: var(--sh-accent, #a8432c);
+  --accent-ink: var(--sh-accent-ink, #ffffff);
+  --accent-soft: color-mix(in srgb, var(--accent) 14%, transparent);
+  --shadow-1: 0 1px 2px rgb(12 18 28 / .08), 0 4px 16px rgb(12 18 28 / .08);
+  --shadow-2: 0 2px 8px rgb(12 18 28 / .1), 0 16px 36px rgb(12 18 28 / .16);
+  --shadow-3: 0 24px 64px rgb(8 12 20 / .34);
+  --tt-bg: color-mix(in srgb, var(--sh-tint) 12%, #1b1e24);
+  --tt-fg: #ffffff;
+  --tabs-bar-bg: color-mix(in srgb, var(--sh-tint) 10%, rgb(255 255 255 / .5));
+  --tabs-pill-bg: color-mix(in srgb, var(--sh-tint) 8%, rgb(255 255 255 / .9));
+  --tabs-text-muted: var(--ink-2);
+  --tabs-text-active: var(--ink);
+  --sh-canvas: color-mix(in srgb, var(--sh-tint) 16%, #eceff3);
+  --sh-glow: rgb(255 255 255 / .5);
+}
+html[data-skin="custom"][data-shade="dark"] {
+  color-scheme: dark;
+  --bg: transparent;
+  --surface: color-mix(in srgb, var(--sh-tint) var(--sh-a), rgb(14 16 22 / .66));
+  --surface-2: color-mix(in srgb, var(--sh-tint) var(--sh-a2), rgb(22 25 33 / .8));
+  --ink: color-mix(in srgb, var(--sh-tint) 6%, #f5f6f9);
+  --ink-2: color-mix(in srgb, var(--sh-tint) 10%, #ccd0d9);
+  --muted: color-mix(in srgb, var(--sh-tint) 10%, #979daa);
+  --line: color-mix(in srgb, var(--sh-tint) 26%, rgb(255 255 255 / .14));
+  --accent: var(--sh-accent, #e08a6a);
+  --accent-ink: var(--sh-accent-ink, #101318);
+  --accent-soft: color-mix(in srgb, var(--accent) 18%, transparent);
+  --shadow-1: 0 1px 2px rgb(0 0 0 / .4), 0 4px 16px rgb(0 0 0 / .3);
+  --shadow-2: 0 2px 8px rgb(0 0 0 / .45), 0 16px 40px rgb(0 0 0 / .45);
+  --shadow-3: 0 24px 64px rgb(0 0 0 / .65);
+  --tt-bg: color-mix(in srgb, var(--sh-tint) 10%, #f2f3f6);
+  --tt-fg: #14161c;
+  --tabs-bar-bg: color-mix(in srgb, var(--sh-tint) 12%, rgb(255 255 255 / .12));
+  --tabs-pill-bg: color-mix(in srgb, var(--sh-tint) 14%, rgb(255 255 255 / .24));
+  --tabs-text-muted: var(--ink-2);
+  --tabs-text-active: var(--ink);
+  --sh-canvas: color-mix(in srgb, var(--sh-tint) 10%, #0f1116);
+  --sh-glow: rgb(0 0 0 / .55);
+}
+html[data-skin="custom"] .topbar {
+  background: color-mix(in srgb, var(--sh-tint) var(--sh-a), rgb(255 255 255 / .42));
+}
+html[data-skin="custom"][data-shade="dark"] .topbar {
+  background: color-mix(in srgb, var(--sh-tint) var(--sh-a), rgb(10 12 18 / .52));
+}
+/* 设置面板和菜单要能读，底色比普通卡片更实，再加一层背景模糊（阅读器自己的弹窗 .rd-skin 不碰） */
+html[data-skin="custom"] .modal:not(.rd-skin),
+html[data-skin="custom"] .menu:not(.rd-skin) {
+  background: color-mix(in srgb, var(--sh-tint) 10%, rgb(255 255 255 / .94));
+  -webkit-backdrop-filter: blur(22px) saturate(1.2);
+  backdrop-filter: blur(22px) saturate(1.2);
+}
+html[data-skin="custom"][data-shade="dark"] .modal:not(.rd-skin),
+html[data-skin="custom"][data-shade="dark"] .menu:not(.rd-skin) {
+  background: color-mix(in srgb, var(--sh-tint) 12%, rgb(20 22 30 / .93));
+}
+html[data-skin="custom"] .site-foot {
+  color: var(--ink-2);
+  background: color-mix(in srgb, var(--sh-tint) 8%, rgb(255 255 255 / .44));
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+html[data-skin="custom"][data-shade="dark"] .site-foot {
+  background: color-mix(in srgb, var(--sh-tint) 8%, rgb(10 12 18 / .42));
+}
+html[data-skin="custom"] .segbar button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--sh-tint) 12%, rgb(255 255 255 / .92));
+}
+html[data-skin="custom"][data-shade="dark"] .segbar button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--sh-tint) 22%, rgb(255 255 255 / .16));
+  box-shadow: 0 1px 2px rgb(0 0 0 / .35);
+}
+html[data-skin="custom"] .resume {
+  -webkit-backdrop-filter: blur(16px) saturate(1.15);
+  backdrop-filter: blur(16px) saturate(1.15);
+}
+html[data-skin="custom"] .stat-num,
+html[data-skin="custom"] .stat-k,
+html[data-skin="custom"] .crumbs,
+html[data-skin="custom"] .row-head {
+  text-shadow: 0 1px 12px var(--sh-glow, transparent);
+}
+
+/* 设置弹窗里的「自定义背景」面板 */
+.shbg {
+  margin: 4px 0 14px; padding: 12px 12px 14px; border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--sh-tint) 7%, var(--surface)); border: 1px solid var(--line);
+}
+.shbg-prev {
+  height: 112px; border-radius: var(--r-md); border: 1px solid var(--line);
+  background: var(--surface-2) center / cover no-repeat;
+  display: grid; place-items: center; color: var(--muted); font-size: 12px; overflow: hidden;
+}
+.shbg-acts { display: flex; gap: 8px; margin: 10px 0 4px; }
+.shbg-row { display: flex; align-items: center; gap: 10px; min-height: 34px; margin-top: 4px; }
+.shbg-row > label, .shbg-lbl { width: 72px; flex: none; font-size: 13px; color: var(--ink-2); }
+.shbg-row .rng { flex: 1; }
+.shbg-val { width: 48px; flex: none; text-align: right; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.shbg-hint { font-size: 12px; color: var(--muted); }
+.shbg-color { width: 32px; height: 32px; padding: 0; border: 0; border-radius: 8px; background: none; cursor: pointer; flex: none; }
+.shbg-color::-webkit-color-swatch-wrapper { padding: 0; }
+.shbg-color::-webkit-color-swatch { border-radius: 8px; border: 1px solid var(--line); }
+.shbg-hex { font-size: 12px; color: var(--ink-2); font-variant-numeric: tabular-nums; letter-spacing: .02em; min-width: 64px; }
+.shbg-row .btn { margin-left: auto; }
+.shbg-tip { margin: 8px 0 0; font-size: 12px; line-height: 1.7; color: var(--muted); }
+
 </style>
 <script>
 var _hmt = _hmt || [];
@@ -2183,6 +2313,8 @@ s.parentNode.insertBefore(hm, s);
 <script async src="https://busuanzi.ibruce.info/busuanzi/2.3/busuanzi.pure.mini.js"></script>
 </head>
 <body>
+<!-- 书架自定义背景（第四皮肤）：图层在书架壳底下，阅读器会把它整个盖住 -->
+<div class="sh-bg" id="sh-bg" aria-hidden="true"><div class="sh-bg-img" id="sh-bg-img"></div><div class="sh-bg-dim"></div></div>
 <span id="busuanzi_container_site_pv" hidden><span id="busuanzi_value_site_pv"></span></span>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
 <defs>
@@ -2238,6 +2370,7 @@ s.parentNode.insertBefore(hm, s);
 <symbol id="i-calendar" viewBox="0 0 24 24"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></symbol>
 <symbol id="i-pin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v8"/><path d="M8 12h8"/></symbol>
 <symbol id="i-tag" viewBox="0 0 24 24"><path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/></symbol>
+<symbol id="i-image" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></symbol>
 </defs>
 </svg>
 
@@ -2285,7 +2418,7 @@ s.parentNode.insertBefore(hm, s);
     <span class="sf-lead">纸湖是开源项目（AGPL-3.0），源码与版本更新在</span>
     <span class="sf-lead-sm">AGPL-3.0 · 源码在</span>
     <a href="https://github.com/bizihucom/zihu" target="_blank" rel="noopener noreferrer">github.com/bizihucom/zihu</a>
-    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v2.4.0</a>
+    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v2.5.0</a>
   </footer>
 </div>
 
@@ -2368,6 +2501,7 @@ s.parentNode.insertBefore(hm, s);
 <input type="file" id="file-import" class="file-input" accept=".json">
 <input type="file" id="font-pick" class="file-input" multiple accept=".ttf,.otf,.woff,.woff2,.ttc,font/ttf,font/otf,font/woff,font/woff2,application/font-sfnt,application/x-font-ttf">
 <input type="file" id="bg-pick" class="file-input" accept="image/*">
+<input type="file" id="shbg-file" class="file-input" accept="image/*">
 <script>
 /* 启动看门狗：独立于主脚本，只用最基础的 API。
    主脚本若因浏览器太旧（不支持 ||= / ?. 等新语法）整段解析失败，这里仍能给出可操作的提示，
@@ -2725,7 +2859,7 @@ const IDENT_SHOW = { seal: '印章字', text: '名称与副标题', stats: '头�
 /* ---------- 版本：跟随 GitHub 仓库的最新 tag ---------- */
 const REPO = 'bizihucom/zihu';
 const REPO_URL = 'https://github.com/' + REPO;
-const APP_VER = '2.4.0';   // 离线兜底；发新 tag 时同步这里的数字
+const APP_VER = '2.5.0';   // 离线兜底；发新 tag 时同步这里的数字
 let GH_TAG = '';
 const verText = () => GH_TAG || ('v' + APP_VER);
 const verHref = () => (GH_TAG ? `${REPO_URL}/releases/tag/${GH_TAG}` : `${REPO_URL}/releases`);
@@ -2785,7 +2919,7 @@ const DEFAULT_MODE = (() => {
 const DEFAULTS = {
   version: 1, app: '纸湖', identity: { ...IDENTITY_DEFAULTS },
   settings: { theme: 'paper', font: 'serif', size: 18, lh: 1.9, ls: 0, pp: 0.9, margin: 2, mode: DEFAULT_MODE, anim: 'slide', ttsRate: 1, autoSec: 8, wheel: true, tapZone: true, autoTheme: true, glass: false, twoCol: false, rule: false, ruleStyle: 'solid', ruleW: 1, ruleDash: 6, ruleGap: 6, ruleAlpha: 0.18, ruleOff: -6, ruleOffVer: 2, textAlpha: 100, bgId: '', bgAlpha: 0.35, bgSat: 100, bgRot: 0, bgBlur: 0, rot: 0, indent: 2, vtext: 0 },
-  shelf: { view: 'grid', sort: 'recent', filter: 'all', theme: 'auto', skin: 'paper', mode: 'book', perPage: 200, titleStrip: '【】「」《》', fullWidth: false },
+  shelf: { view: 'grid', sort: 'recent', filter: 'all', theme: 'auto', skin: 'paper', mode: 'book', perPage: 200, titleStrip: '【】「」《》', fullWidth: false, bgId: '', bgBlur: 0, bgDim: 22, bgFit: 'cover', tintOn: true, tintAuto: true, tint: '', tintA: 14, tintHover: 12, lum: 0.5 },
   collections: [],
   lastBook: null,
   books: {},
@@ -2813,6 +2947,7 @@ const SKIN_PAPER = {
   paper: { light: 'paper', dark: 'ink' },
   aerial: { light: 'apple-white', dark: 'apple-slate' },
   mono: { light: 'mono-white', dark: 'mono-black' },
+  custom: { light: 'paper', dark: 'ink' },
 };
 const themeById = (id) => THEMES.find((t) => t.id === id) || THEMES[0];
 /* 页边距三档：按屏幕宽度换一套数值，窄屏不再一律压到同一个数（那样三档看起来完全没区别） */
@@ -4295,6 +4430,7 @@ function showSettings() {
     <div class="set-list">
       <div class="set-item set-item--seg">${ic('monitor')}<div class="set-item-text"><b>界面风格</b><span>阅读器里的纸色不受影响</span></div>
         <div class="segbar" id="set-skin" role="group" aria-label="界面风格">${SKINS.map((s) => `<button data-v="${s.v}" aria-pressed="${s.v === (sh.skin || 'paper')}">${s.n}</button>`).join('')}</div></div>
+      ${shelfBgPanelHTML(sh)}
       <div class="set-item">${ic('sun')}<div class="set-item-text"><b>书架外观</b><span>阅读器内的背景在阅读时单独设置</span></div>
         <select class="field" id="set-theme" style="width:130px;height:34px"><option value="auto">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select></div>
       <div class="set-item">${ic('sort')}<div class="set-item-text"><b>默认排序</b></div>
@@ -4330,7 +4466,39 @@ function showSettings() {
     sh.skin = b.dataset.v;
     $$('#set-skin button').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.v === sh.skin)));
     applyShelfTheme({ skinPicked: true }); Store.schedule();
+    const pnl = $('#sh-bg-panel'); if (pnl) pnl.hidden = sh.skin !== 'custom';
   }));
+  // 自定义背景面板：按钮 / 滑杆 / 铺法 / 取色
+  {
+    const add = $('#shbg-add'); if (add) add.onclick = () => $('#shbg-file').click();
+    const del = $('#shbg-del'); if (del) del.onclick = () => { dropShelfBg(); showSettings(); Toast.show('背景图已移除'); };
+    const bindR = (id, key, unit) => {
+      const el = $('#' + id); if (!el) return; setRangeFill(el);
+      el.addEventListener('input', () => {
+        setRangeFill(el); sh[key] = +el.value; const v = $('#' + id + '-v'); if (v) v.textContent = el.value + unit;
+        applyShelfTheme(); Store.schedule();
+      });
+    };
+    bindR('shbg-blur', 'bgBlur', ' px'); bindR('shbg-dim', 'bgDim', ' %');
+    bindR('shbg-ta', 'tintA', ' %'); bindR('shbg-tha', 'tintHover', ' %');
+    $$('#shbg-fit button').forEach((b) => (b.onclick = () => {
+      sh.bgFit = b.dataset.v;
+      $$('#shbg-fit button').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.v === sh.bgFit)));
+      applyShelfTheme(); Store.schedule();
+    }));
+    const col = $('#shbg-color');
+    if (col) col.addEventListener('input', () => {
+      sh.tint = col.value; sh.tintAuto = false;
+      const hx = $('#shbg-hex'); if (hx) hx.textContent = col.value.toUpperCase();
+      applyShelfTheme(); Store.schedule();
+    });
+    const pick = $('#shbg-pick'); if (pick) pick.onclick = () => extractShelfTint();
+    const tog = $('#shbg-on');
+    if (tog) tog.onclick = () => {
+      tog.classList.add('is-init'); const on = tog.dataset.on !== 'true'; tog.dataset.on = on;
+      sh.tintOn = on; applyShelfTheme(); Store.schedule();
+    };
+  }
   $('#set-theme').onchange = (e) => { sh.theme = e.target.value; Store.schedule(); applyShelfTheme(); };
   $('#set-sort').onchange = (e) => { sh.sort = e.target.value; Store.saveNow(); renderShelf(); };
   $('#set-per').onchange = (e) => {
@@ -4404,7 +4572,7 @@ async function importConfig(file) {
 }
 /* 界面风格（皮肤）：paper = 原有的宣纸墨印；aerial = 仿 tvOS 的玻璃与系统色。
    皮肤只换界面这层壳，阅读器正文配色仍由 settings.theme 单独控制。 */
-const SKINS = [{ v: 'paper', n: '纸感' }, { v: 'aerial', n: '苹果' }, { v: 'mono', n: '黑白' }];
+const SKINS = [{ v: 'paper', n: '纸感' }, { v: 'aerial', n: '苹果' }, { v: 'mono', n: '黑白' }, { v: 'custom', n: '自定义' }];
 /* 宫格是否铺满宽屏：只在设置了 shelf.fullWidth 时放开 .wrap，文字块仍限宽居中 */
 function applyShelfWidth() {
   const root = document.documentElement;
@@ -4414,10 +4582,15 @@ function applyShelfWidth() {
 function applyShelfTheme(opts) {
   const sh = S.cfg.shelf, st = S.cfg.settings;
   applyShelfWidth();
-  const mode = sh.theme === 'auto' ? (systemDark.matches ? 'dark' : 'light') : sh.theme;
   const root = document.documentElement;
   const skin = SKINS.some((s) => s.v === sh.skin) ? sh.skin : 'paper';
   const prevSkin = root.dataset.skin;
+  const sysMode = sh.theme === 'auto' ? (systemDark.matches ? 'dark' : 'light') : sh.theme;
+  /* 自定义背景：明暗决定文字是黑是白。跟随系统时按图片平均亮度（叠上暗化后）自动挑——
+     亮图配深字、暗图配白字，不然白字压在亮图上没法读。手选浅色 / 深色时听用户的 */
+  const bgLum = (sh.lum == null ? 0.5 : +sh.lum) * Math.pow(1 - clamp(+sh.bgDim ?? 22, 0, 80) / 100, 2.2);
+  const shade = skin === 'custom' && sh.theme === 'auto' ? (bgLum < 0.12 ? 'dark' : 'light') : sysMode;
+  const mode = shade;
   const swapPaper = (id) => {
     if (st.theme === id) return;
     st.theme = id;
@@ -4440,10 +4613,173 @@ function applyShelfTheme(opts) {
 
   root.dataset.mode = mode;
   root.dataset.skin = skin;
+  if (skin === 'custom') { root.dataset.shade = shade; _shBgLoad = applyShelfBg(); }
+  else { delete root.dataset.shade; delete root.dataset.fit; }
   $('#theme-swap').dataset.state = mode === 'dark' ? 'b' : 'a';
 }
 function cycleShelfTheme() {
   S.cfg.shelf.theme = document.documentElement.dataset.mode === 'dark' ? 'light' : 'dark'; Store.schedule(); applyShelfTheme();
+}
+
+/* ===================== 书架自定义背景（第四皮肤）：铺图 + 图片取色 =====================
+   图存 IndexedDB（shelfbg.<id>），配置里只留 id 和取出来的主色 / 平均亮度。
+   --sh-tint 是主色，--sh-a / --sh-a2 是两档浓度，界面底色、边框、强调色都由它们派生。 */
+const SHBG_DEFAULT_TINT = '#6f8598';
+let _shBgUrl = '', _shBgId = '', _shBgSeq = 0, _shBgLoad = Promise.resolve();
+
+function srgbLum(r, g, b) {
+  const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+  return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+}
+function hexRgb(hex) {
+  const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(hex || '').trim());
+  if (!m) return [111, 133, 152];
+  let h = m[1]; if (h.length === 3) h = h.split('').map((c) => c + c).join('');
+  return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+}
+/* 取主色：缩到 48px 的取样图上按色相桶（每通道 4 bit）加权。
+   跳过近黑 / 近白，偏饱和的像素权重更高——风景图才会取到天的蓝，而不是被云白和阴影带跑。 */
+function shColorSample(cv) {
+  const d = cv.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, cv.width, cv.height).data;
+  const buckets = new Map(); let lumSum = 0, n = 0;
+  for (let i = 0; i < d.length; i += 4) {
+    if (d[i + 3] < 128) continue;
+    const r = d[i], g = d[i + 1], b = d[i + 2];
+    lumSum += srgbLum(r, g, b); n++;
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), v = mx / 255;
+    if (v < 0.08 || v > 0.95) continue;
+    const sat = mx ? (mx - mn) / mx : 0;
+    const key = ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4);
+    let bk = buckets.get(key); if (!bk) { bk = { r: 0, g: 0, b: 0, w: 0 }; buckets.set(key, bk); }
+    const w = 0.25 + sat; bk.r += r * w; bk.g += g * w; bk.b += b * w; bk.w += w;
+  }
+  const lum = n ? lumSum / n : 0.5;
+  let best = null; for (const bk of buckets.values()) if (!best || bk.w > best.w) best = bk;
+  if (!best || !best.w) return { color: SHBG_DEFAULT_TINT, lum };
+  const hex = (v) => Math.round(clamp(v, 0, 255)).toString(16).padStart(2, '0');
+  return { color: '#' + hex(best.r / best.w) + hex(best.g / best.w) + hex(best.b / best.w), lum };
+}
+/* 主色 → 强调色：亮底上把太浅的主色压深到配得上白字，暗底上把太暗的提亮到看得清 */
+function shTintAccent(hex, dark) {
+  let [r, g, b] = hexRgb(hex);
+  if (dark) {
+    for (let i = 0; i < 24 && srgbLum(r, g, b) < 0.36; i++) { r += (255 - r) * 0.12; g += (255 - g) * 0.12; b += (255 - b) * 0.12; }
+  } else {
+    for (let i = 0; i < 24 && srgbLum(r, g, b) > 0.19; i++) { r *= 0.88; g *= 0.88; b *= 0.88; }
+  }
+  const hx = '#' + [r, g, b].map((v) => Math.round(clamp(v, 0, 255)).toString(16).padStart(2, '0')).join('');
+  return { accent: hx, ink: srgbLum(r, g, b) > 0.28 ? '#101318' : '#ffffff' };
+}
+function applyShelfBg() {
+  const sh = S.cfg.shelf, root = document.documentElement;
+  const blur = clamp(+sh.bgBlur || 0, 0, 40), dim = clamp(+sh.bgDim ?? 22, 0, 80);
+  const a = clamp(+sh.tintA ?? 14, 0, 60), ha = clamp(+sh.tintHover ?? 12, 0, 40);
+  const on = sh.tintOn !== false, dark = root.dataset.shade === 'dark';
+  const tint = on ? (sh.tint || SHBG_DEFAULT_TINT) : (dark ? '#111318' : '#ffffff');
+  root.style.setProperty('--sh-tint', tint);
+  root.style.setProperty('--sh-a', a + '%');
+  root.style.setProperty('--sh-a2', Math.min(95, a + ha) + '%');
+  root.style.setProperty('--sh-blur', blur + 'px');
+  root.style.setProperty('--sh-zoom', (1 + (blur * 3) / Math.max(1, Math.min(innerWidth, innerHeight))).toFixed(4));
+  root.style.setProperty('--sh-dim', (dim / 100).toFixed(2));
+  root.dataset.fit = sh.bgFit === 'contain' ? 'contain' : 'cover';
+  if (on) {
+    const acc = shTintAccent(tint, dark);
+    root.style.setProperty('--sh-accent', acc.accent);
+    root.style.setProperty('--sh-accent-ink', acc.ink);
+  } else { root.style.removeProperty('--sh-accent'); root.style.removeProperty('--sh-accent-ink'); }
+  return loadShelfBgImage(sh.bgId || '');
+}
+function loadShelfBgImage(id) {
+  const el = $('#sh-bg-img'); if (!el) return Promise.resolve();
+  if (id === _shBgId) return _shBgLoad || Promise.resolve();
+  if (_shBgUrl) { URL.revokeObjectURL(_shBgUrl); _shBgUrl = ''; }
+  _shBgId = id; el.style.backgroundImage = 'none';
+  if (!id) return Promise.resolve();
+  const seq = ++_shBgSeq;
+  return idb.getBig('shelfbg.' + id).then((blob) => {
+    if (!blob || seq !== _shBgSeq || _shBgId !== id) return;
+    _shBgUrl = URL.createObjectURL(blob);
+    el.style.backgroundImage = 'url("' + _shBgUrl + '")';
+  });
+}
+async function importShelfBg(file) {
+  if (!file) return;
+  if (!/^image\//.test(file.type)) { Toast.show('这不是图片文件', { icon: 'info' }); return; }
+  let bmp = null;
+  try {
+    bmp = await createImageBitmap(file);
+    const k = Math.min(1, BG_MAX_EDGE / Math.max(bmp.width, bmp.height));
+    const w = Math.max(1, Math.round(bmp.width * k)), h = Math.max(1, Math.round(bmp.height * k));
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    cv.getContext('2d').drawImage(bmp, 0, 0, w, h);
+    const keepAlpha = /png|webp|gif|avif/i.test(file.type);
+    const blob = await new Promise((res) => cv.toBlob(res, keepAlpha ? 'image/webp' : 'image/jpeg', 0.86))
+      || await new Promise((res) => cv.toBlob(res, 'image/jpeg', 0.86));
+    if (!blob) throw new Error('encode');
+    const smp = document.createElement('canvas'); smp.width = 48; smp.height = Math.max(1, Math.round(48 * h / w));
+    smp.getContext('2d').drawImage(cv, 0, 0, smp.width, smp.height);
+    const { color, lum } = shColorSample(smp);
+    const id = 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+    if (!(await idb.set('shelfbg.' + id, blob))) throw new Error('idb');
+    const sh = S.cfg.shelf, old = sh.bgId;
+    sh.bgId = id; sh.lum = lum;
+    if (sh.tintAuto !== false || !sh.tint) sh.tint = color;
+    _shBgId = '';
+    if (old) idb.del('shelfbg.' + old);
+    applyShelfTheme(); Store.schedule();
+    await (_shBgLoad || Promise.resolve());
+    if (!$('#modal').hidden) showSettings();
+    Toast.show('背景图已设置');
+  } catch (e) {
+    Toast.show('这张图读不出来，换一张试试', { icon: 'info' });
+  } finally { if (bmp && bmp.close) bmp.close(); }
+}
+async function extractShelfTint() {
+  const sh = S.cfg.shelf;
+  if (!sh.bgId) { Toast.show('先选一张背景图', { icon: 'info' }); return; }
+  const blob = await idb.getBig('shelfbg.' + sh.bgId);
+  if (!blob) { Toast.show('背景图读不到了，重新选一张', { icon: 'info' }); return; }
+  let bmp = null;
+  try {
+    bmp = await createImageBitmap(blob);
+    const cv = document.createElement('canvas'); cv.width = 48; cv.height = Math.max(1, Math.round(48 * bmp.height / bmp.width));
+    cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
+    const { color, lum } = shColorSample(cv);
+    sh.tint = color; sh.tintAuto = true; sh.lum = lum;
+    applyShelfTheme(); Store.schedule();
+    if (!$('#modal').hidden) showSettings();
+    Toast.show('已从图片取色');
+  } catch (e) { Toast.show('取色失败，换一张图试试', { icon: 'info' }); }
+  finally { if (bmp && bmp.close) bmp.close(); }
+}
+function dropShelfBg() {
+  const sh = S.cfg.shelf, old = sh.bgId;
+  if (old) idb.del('shelfbg.' + old);
+  if (_shBgUrl) { URL.revokeObjectURL(_shBgUrl); _shBgUrl = ''; }
+  _shBgId = ''; _shBgLoad = Promise.resolve();
+  sh.bgId = ''; sh.lum = 0.5;
+  const el = $('#sh-bg-img'); if (el) el.style.backgroundImage = 'none';
+  applyShelfTheme(); Store.schedule();
+}
+/* 设置弹窗里的自定义背景面板（只有界面风格选「自定义」时才显示） */
+function shelfBgPanelHTML(sh) {
+  const bg = !!sh.bgId, tint = (sh.tint || SHBG_DEFAULT_TINT).toUpperCase();
+  const blur = clamp(+sh.bgBlur || 0, 0, 40), dim = clamp(+sh.bgDim ?? 22, 0, 80);
+  const a = clamp(+sh.tintA ?? 14, 0, 60), ha = clamp(+sh.tintHover ?? 12, 0, 40);
+  const row = (id, label, min, max, val, unit) => `<div class="shbg-row"><label for="${id}">${label}</label><input class="rng" type="range" id="${id}" min="${min}" max="${max}" step="1" value="${val}"><span class="shbg-val" id="${id}-v">${val}${unit}</span></div>`;
+  return `<div class="shbg" id="sh-bg-panel"${sh.skin === 'custom' ? '' : ' hidden'}>
+    <div class="shbg-prev" id="shbg-prev"${bg && _shBgUrl ? ` style="background-image:url('${_shBgUrl}')"` : ''}>${bg && _shBgUrl ? '' : `<span>${bg ? '背景图加载中…' : '还没有背景图'}</span>`}</div>
+    <div class="shbg-acts"><button class="btn btn--sm" id="shbg-add">${ic('image')} ${bg ? '更换图片' : '选择图片'}</button>${bg ? '<button class="btn btn--sm btn--ghost" id="shbg-del">移除</button>' : ''}</div>
+    ${row('shbg-blur', '柔化', 0, 40, blur, ' px')}
+    ${row('shbg-dim', '暗化', 0, 80, dim, ' %')}
+    <div class="shbg-row"><label>铺法</label><div class="segbar" id="shbg-fit" role="group" aria-label="铺法"><button data-v="cover" aria-pressed="${sh.bgFit !== 'contain'}">铺满</button><button data-v="contain" aria-pressed="${sh.bgFit === 'contain'}">完整</button></div></div>
+    <div class="shbg-row"><label for="shbg-color">主色</label><input type="color" class="shbg-color" id="shbg-color" value="${esc(tint.toLowerCase())}" aria-label="主色"><span class="shbg-hex" id="shbg-hex">${tint}</span><button class="btn btn--sm" id="shbg-pick">${ic('refresh')} 从图片取色</button></div>
+    <div class="shbg-row"><span class="shbg-lbl">界面取色</span><button class="t-toggle" id="shbg-on" role="switch" data-on="${sh.tintOn !== false}" aria-label="界面取色"><span class="t-toggle-thumb"></span></button><span class="shbg-hint">关掉后面板只用中性灰</span></div>
+    ${row('shbg-ta', '浓度', 0, 40, a, ' %')}
+    ${row('shbg-tha', '悬停/选中', 0, 30, ha, ' %')}
+    <p class="shbg-tip">主色从图片里自动提取，界面底色、边框和强调色都跟着它走。「浓度」是调出来的透色混进底板的比例。</p>
+  </div>`;
 }
 
 /* ===================== 个性化：印章 / 名称 / 标签页 ===================== */
@@ -4619,6 +4955,7 @@ function bindShelf() {
   $('#file-import').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) importConfig(f); });
   $('#font-pick').addEventListener('change', (e) => { const files = [...e.target.files]; e.target.value = ''; importFontFiles(files); });
   $('#bg-pick').addEventListener('change', (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; importBgImage(f); });
+  $('#shbg-file').addEventListener('change', (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; importShelfBg(f); });
   $('#file-pick-files').addEventListener('change', async (e) => {
     const files = [...e.target.files].filter((f) => /\.(txt|text|md)$/i.test(f.name)).map((f) => ({ name: f.name, file: f }));
     e.target.value = '';
@@ -4641,7 +4978,7 @@ function bindShelf() {
   viewTabs = initTabs($('#view-tabs'), (v) => { S.cfg.shelf.view = v; Store.saveNow(); renderShelf(); });
   viewTabs.set(S.cfg.shelf.view, false, false);
   systemDark.addEventListener('change', () => { if (S.cfg.shelf.theme === 'auto') applyShelfTheme(); });
-  window.addEventListener('resize', () => { viewTabs && viewTabs.snap(); });
+  window.addEventListener('resize', () => { viewTabs && viewTabs.snap(); if (document.documentElement.dataset.skin === 'custom') applyShelfBg(); });
   // 统计块随滚动收放：向下翻收起，向上翻恢复
   $('#content').addEventListener('scroll', () => {
     const el = $('#content'), y = el.scrollTop, d = y - statLastTop;
@@ -5872,7 +6209,7 @@ window.addEventListener('unhandledrejection', (e) => { if (!booted) bootFail(e.r
   else if (restoreSnap(await idb.get(SNAP_KEY))) { renderShelf(); scheduleReconcile(); }
   else await scan();
   // 调试/自动化入口：window.Zhijian
-  window.Zhijian = { S, Lib, Reader, scan, renderShelf, indexAll, applySettings, applyBgImage, codeOf, readCode, useFilesSource, openDirectory, addDirSource, addFilesSource, loadDemo, saveSrcs, syncPrimary, applyShelfTheme, reset: resetApp };
+  window.Zhijian = { S, Lib, Reader, scan, renderShelf, indexAll, applySettings, applyBgImage, importShelfBg, codeOf, readCode, useFilesSource, openDirectory, addDirSource, addFilesSource, loadDemo, saveSrcs, syncPrimary, applyShelfTheme, reset: resetApp };
  } catch (e) {
   if (booted) { console.warn('[纸湖]', e); Toast.show('启动未完成：' + (e.message || e.name || '未知错误'), { icon: 'info' }); }
   else bootFail(e);
