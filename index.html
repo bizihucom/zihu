@@ -2419,7 +2419,7 @@ s.parentNode.insertBefore(hm, s);
     <span class="sf-lead">纸湖是开源项目（AGPL-3.0），源码与版本更新在</span>
     <span class="sf-lead-sm">AGPL-3.0 · 源码在</span>
     <a href="https://github.com/bizihucom/zihu" target="_blank" rel="noopener noreferrer">github.com/bizihucom/zihu</a>
-    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v2.5.1</a>
+    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v2.5.2</a>
   </footer>
 </div>
 
@@ -2860,7 +2860,7 @@ const IDENT_SHOW = { seal: '印章字', text: '名称与副标题', stats: '头�
 /* ---------- 版本：跟随 GitHub 仓库的最新 tag ---------- */
 const REPO = 'bizihucom/zihu';
 const REPO_URL = 'https://github.com/' + REPO;
-const APP_VER = '2.5.1';   // 离线兜底；发新 tag 时同步这里的数字
+const APP_VER = '2.5.2';   // 离线兜底；发新 tag 时同步这里的数字
 let GH_TAG = '';
 const verText = () => GH_TAG || ('v' + APP_VER);
 const verHref = () => (GH_TAG ? `${REPO_URL}/releases/tag/${GH_TAG}` : `${REPO_URL}/releases`);
@@ -2920,7 +2920,7 @@ const DEFAULT_MODE = (() => {
 const DEFAULTS = {
   version: 1, app: '纸湖', identity: { ...IDENTITY_DEFAULTS },
   settings: { theme: 'paper', font: 'serif', size: 18, lh: 1.9, ls: 0, pp: 0.9, margin: 2, mode: DEFAULT_MODE, anim: 'slide', ttsRate: 1, autoSec: 8, wheel: true, tapZone: true, autoTheme: true, glass: false, twoCol: false, rule: false, ruleStyle: 'solid', ruleW: 1, ruleDash: 6, ruleGap: 6, ruleAlpha: 0.18, ruleOff: -6, ruleOffVer: 2, textAlpha: 100, bgId: '', bgAlpha: 0.35, bgSat: 100, bgRot: 0, bgBlur: 0, rot: 0, indent: 2, vtext: 0 },
-  shelf: { view: 'grid', sort: 'recent', filter: 'all', theme: 'auto', skin: 'paper', mode: 'book', perPage: 200, titleStrip: '【】「」《》', fullWidth: false, bgId: '', bgBlur: 0, bgDim: 22, bgFit: 'cover', tintOn: true, tintAuto: true, tint: '', tintA: 14, tintHover: 12, lum: 0.5 },
+  shelf: { view: 'grid', sort: 'recent', filter: 'all', theme: 'auto', skin: 'paper', mode: 'book', perPage: 200, titleStrip: '【】「」《》', fullWidth: false, bgId: '', bgBlur: 0, bgDim: 80, bgFit: 'cover', tintOn: true, tintAuto: true, tint: '', tintA: 14, tintHover: 12, lum: 0.5 },
   collections: [],
   lastBook: null,
   books: {},
@@ -3089,6 +3089,8 @@ function mergeCfg(saved) {
   // 旧版默认名是「纸间」：若四项都还是旧默认值，说明从未自定义过，直接升级为新默认「纸湖」
   if (c.identity && Object.entries(LEGACY_IDENTITY).every(([k, v]) => String(c.identity[k] || '').trim() === v)) identity = { ...IDENTITY_DEFAULTS };
   const shelf = { ...DEFAULTS.shelf, ...(c.shelf || {}) };
+  // 淡化默认从 22% 调到 80%：老存档里还是旧默认值的跟着升级
+  if (c.shelf && c.shelf.bgDim === 22) shelf.bgDim = 80;
   // 收藏从筛选项升级成独立模式：老配置里存着 filter:'fav' 的直接搬过去
   if (shelf.filter === 'fav') { shelf.filter = 'all'; shelf.mode = 'fav'; }
   const settings = { ...DEFAULTS.settings, ...(c.settings || {}) };
@@ -4671,7 +4673,7 @@ function shTintAccent(hex, dark) {
 }
 function applyShelfBg() {
   const sh = S.cfg.shelf, root = document.documentElement;
-  const blur = clamp(+sh.bgBlur || 0, 0, 40), dim = clamp(+sh.bgDim ?? 22, 0, 80);
+  const blur = clamp(+sh.bgBlur || 0, 0, 40), dim = clamp(+sh.bgDim ?? 80, 2, 98);
   const a = clamp(+sh.tintA ?? 14, 0, 60), ha = clamp(+sh.tintHover ?? 12, 0, 40);
   const on = sh.tintOn !== false, dark = root.dataset.shade === 'dark';
   const tint = on ? (sh.tint || SHBG_DEFAULT_TINT) : (dark ? '#111318' : '#ffffff');
@@ -4764,14 +4766,14 @@ function dropShelfBg() {
 /* 设置弹窗里的自定义背景面板（只有界面风格选「自定义」时才显示） */
 function shelfBgPanelHTML(sh) {
   const bg = !!sh.bgId, tint = (sh.tint || SHBG_DEFAULT_TINT).toUpperCase();
-  const blur = clamp(+sh.bgBlur || 0, 0, 40), dim = clamp(+sh.bgDim ?? 22, 0, 80);
+  const blur = clamp(+sh.bgBlur || 0, 0, 40), dim = clamp(+sh.bgDim ?? 80, 2, 98);
   const a = clamp(+sh.tintA ?? 14, 0, 60), ha = clamp(+sh.tintHover ?? 12, 0, 40);
   const row = (id, label, min, max, val, unit) => `<div class="shbg-row"><label for="${id}">${label}</label><input class="rng" type="range" id="${id}" min="${min}" max="${max}" step="1" value="${val}"><span class="shbg-val" id="${id}-v">${val}${unit}</span></div>`;
   return `<div class="shbg" id="sh-bg-panel"${sh.skin === 'custom' ? '' : ' hidden'}>
     <div class="shbg-prev" id="shbg-prev"${bg && _shBgUrl ? ` style="background-image:url('${_shBgUrl}')"` : ''}>${bg && _shBgUrl ? '' : `<span>${bg ? '背景图加载中…' : '还没有背景图'}</span>`}</div>
     <div class="shbg-acts"><button class="btn btn--sm" id="shbg-add">${ic('image')} ${bg ? '更换图片' : '选择图片'}</button>${bg ? '<button class="btn btn--sm btn--ghost" id="shbg-del">移除</button>' : ''}</div>
     ${row('shbg-blur', '柔化', 0, 40, blur, ' px')}
-    ${row('shbg-dim', '淡化', 0, 80, dim, ' %')}
+    ${row('shbg-dim', '淡化', 2, 98, dim, ' %')}
     <div class="shbg-row"><label>铺法</label><div class="segbar" id="shbg-fit" role="group" aria-label="铺法"><button data-v="cover" aria-pressed="${sh.bgFit !== 'contain'}">铺满</button><button data-v="contain" aria-pressed="${sh.bgFit === 'contain'}">完整</button></div></div>
     <div class="shbg-row"><label for="shbg-color">主色</label><input type="color" class="shbg-color" id="shbg-color" value="${esc(tint.toLowerCase())}" aria-label="主色"><span class="shbg-hex" id="shbg-hex">${tint}</span><button class="btn btn--sm" id="shbg-pick">${ic('refresh')} 从图片取色</button></div>
     <div class="shbg-row"><span class="shbg-lbl">界面取色</span><button class="t-toggle" id="shbg-on" role="switch" data-on="${sh.tintOn !== false}" aria-label="界面取色"><span class="t-toggle-thumb"></span></button><span class="shbg-hint">关掉后面板只用中性灰</span></div>
