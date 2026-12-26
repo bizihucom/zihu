@@ -2172,8 +2172,8 @@ html.glass-refract:not([data-skin="mono"]) .rd-bar--bottom {
 
 /* ---------- 第四皮肤：自定义背景（书架铺图 + 图片取色） ----------
    图铺在最底下的 .sh-bg 上；面板 / 边框 / 文字全由 --sh-tint（图片主色）按浓度调出来的
-   透色派生。浅底还是深底看 data-shade：跟随系统时按图片平均亮度（叠上暗化后）自动挑，
-   手选浅色 / 深色时听用户的。这是书架的壳，阅读器正文配色仍归 settings.theme 管。 */
+   透色派生。浅底还是深底看 data-shade：跟随系统时跟着系统走（太阳浅底 / 月亮深底），
+   手选浅色 / 深色时听用户的。淡化层浅底透白、深底透黑。这是书架的壳，阅读器正文配色仍归 settings.theme 管。 */
 .sh-bg { position: fixed; inset: 0; z-index: 0; display: none; overflow: hidden; pointer-events: none; background: var(--sh-canvas, #e9edf2); }
 html[data-skin="custom"] .sh-bg { display: block; }
 .sh-bg-img {
@@ -2182,6 +2182,7 @@ html[data-skin="custom"] .sh-bg { display: block; }
 }
 html[data-skin="custom"][data-fit="contain"] .sh-bg-img { background-size: contain; }
 .sh-bg-dim { position: absolute; inset: 0; background: #000; opacity: var(--sh-dim, 0); }
+html[data-skin="custom"][data-shade="light"] .sh-bg-dim { background: #fff; }
 html[data-skin="custom"] body::before { display: none; }
 
 html[data-skin="custom"] { --sh-tint: #7d8b99; --sh-a: 14%; --sh-a2: 26%; }
@@ -2418,7 +2419,7 @@ s.parentNode.insertBefore(hm, s);
     <span class="sf-lead">纸湖是开源项目（AGPL-3.0），源码与版本更新在</span>
     <span class="sf-lead-sm">AGPL-3.0 · 源码在</span>
     <a href="https://github.com/bizihucom/zihu" target="_blank" rel="noopener noreferrer">github.com/bizihucom/zihu</a>
-    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v2.5.0</a>
+    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v2.5.1</a>
   </footer>
 </div>
 
@@ -2859,7 +2860,7 @@ const IDENT_SHOW = { seal: '印章字', text: '名称与副标题', stats: '头�
 /* ---------- 版本：跟随 GitHub 仓库的最新 tag ---------- */
 const REPO = 'bizihucom/zihu';
 const REPO_URL = 'https://github.com/' + REPO;
-const APP_VER = '2.5.0';   // 离线兜底；发新 tag 时同步这里的数字
+const APP_VER = '2.5.1';   // 离线兜底；发新 tag 时同步这里的数字
 let GH_TAG = '';
 const verText = () => GH_TAG || ('v' + APP_VER);
 const verHref = () => (GH_TAG ? `${REPO_URL}/releases/tag/${GH_TAG}` : `${REPO_URL}/releases`);
@@ -4586,10 +4587,8 @@ function applyShelfTheme(opts) {
   const skin = SKINS.some((s) => s.v === sh.skin) ? sh.skin : 'paper';
   const prevSkin = root.dataset.skin;
   const sysMode = sh.theme === 'auto' ? (systemDark.matches ? 'dark' : 'light') : sh.theme;
-  /* 自定义背景：明暗决定文字是黑是白。跟随系统时按图片平均亮度（叠上暗化后）自动挑——
-     亮图配深字、暗图配白字，不然白字压在亮图上没法读。手选浅色 / 深色时听用户的 */
-  const bgLum = (sh.lum == null ? 0.5 : +sh.lum) * Math.pow(1 - clamp(+sh.bgDim ?? 22, 0, 80) / 100, 2.2);
-  const shade = skin === 'custom' && sh.theme === 'auto' ? (bgLum < 0.12 ? 'dark' : 'light') : sysMode;
+  /* 自定义背景：明暗决定文字是黑是白、淡化层是透白还是透黑。跟随系统就跟着系统走，手选时听用户的 */
+  const shade = sysMode;
   const mode = shade;
   const swapPaper = (id) => {
     if (st.theme === id) return;
@@ -4772,7 +4771,7 @@ function shelfBgPanelHTML(sh) {
     <div class="shbg-prev" id="shbg-prev"${bg && _shBgUrl ? ` style="background-image:url('${_shBgUrl}')"` : ''}>${bg && _shBgUrl ? '' : `<span>${bg ? '背景图加载中…' : '还没有背景图'}</span>`}</div>
     <div class="shbg-acts"><button class="btn btn--sm" id="shbg-add">${ic('image')} ${bg ? '更换图片' : '选择图片'}</button>${bg ? '<button class="btn btn--sm btn--ghost" id="shbg-del">移除</button>' : ''}</div>
     ${row('shbg-blur', '柔化', 0, 40, blur, ' px')}
-    ${row('shbg-dim', '暗化', 0, 80, dim, ' %')}
+    ${row('shbg-dim', '淡化', 0, 80, dim, ' %')}
     <div class="shbg-row"><label>铺法</label><div class="segbar" id="shbg-fit" role="group" aria-label="铺法"><button data-v="cover" aria-pressed="${sh.bgFit !== 'contain'}">铺满</button><button data-v="contain" aria-pressed="${sh.bgFit === 'contain'}">完整</button></div></div>
     <div class="shbg-row"><label for="shbg-color">主色</label><input type="color" class="shbg-color" id="shbg-color" value="${esc(tint.toLowerCase())}" aria-label="主色"><span class="shbg-hex" id="shbg-hex">${tint}</span><button class="btn btn--sm" id="shbg-pick">${ic('refresh')} 从图片取色</button></div>
     <div class="shbg-row"><span class="shbg-lbl">界面取色</span><button class="t-toggle" id="shbg-on" role="switch" data-on="${sh.tintOn !== false}" aria-label="界面取色"><span class="t-toggle-thumb"></span></button><span class="shbg-hint">关掉后面板只用中性灰</span></div>
