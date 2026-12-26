@@ -1286,6 +1286,17 @@ html[data-wide] .wrap { max-width: none; }
   transform: translate(-50%, -50%) rotate(var(--rd-bgimg-r, 0deg)) scale(var(--rd-bgimg-z, 1));
   filter: saturate(var(--rd-bgimg-s, 100%)) blur(var(--rd-bgimg-b, 0px));
 }
+/* 跟随书架背景：直接把书架那张图铺进阅读器，柔化 / 淡化 / 铺法 / 深浅照书架来 */
+.rd-shbg { position: absolute; inset: 0; z-index: -1; display: none; overflow: hidden; pointer-events: none; background: var(--sh-canvas, transparent); }
+.reader[data-follow="1"] .rd-shbg { display: block; }
+.reader[data-follow="1"] .rd-bgimg { display: none; }
+.rd-shbg-img {
+  position: absolute; inset: 0; background-position: center; background-repeat: no-repeat; background-size: cover;
+  transform: scale(var(--rd-shbg-zoom, 1)); filter: blur(var(--rd-shbg-blur, 0px));
+}
+.reader[data-follow-fit="contain"] .rd-shbg-img { background-size: contain; }
+.rd-shbg-dim { position: absolute; inset: 0; background: #000; opacity: var(--rd-shbg-dim, 0); }
+html[data-shade="light"] .reader .rd-shbg-dim { background: #fff; }
 .reader.is-leaving { animation: reader-out var(--modal-close-dur) var(--modal-ease) both; }
 @keyframes reader-out { from { opacity: 1; scale: 1; } to { opacity: 0; scale: 1.01; } }
 
@@ -2419,13 +2430,14 @@ s.parentNode.insertBefore(hm, s);
     <span class="sf-lead">纸湖是开源项目（AGPL-3.0），源码与版本更新在</span>
     <span class="sf-lead-sm">AGPL-3.0 · 源码在</span>
     <a href="https://github.com/bizihucom/zihu" target="_blank" rel="noopener noreferrer">github.com/bizihucom/zihu</a>
-    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v2.5.2</a>
+    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v2.5.3</a>
   </footer>
 </div>
 
 <!-- 阅读器 -->
 <section class="reader" id="reader" data-theme="paper" data-mode="page" hidden aria-label="阅读器">
   <div class="rd-bgimg" id="r-bgimg" aria-hidden="true"></div>
+  <div class="rd-shbg" id="r-shbg" aria-hidden="true"><div class="rd-shbg-img" id="r-shbg-img"></div><div class="rd-shbg-dim" id="r-shbg-dim"></div></div>
   <header class="rd-bar rd-bar--top">
     <button class="rbtn" id="r-back"><svg class="ic" aria-hidden="true"><use href="#i-arrow-left"/></svg><span>书架</span></button>
     <div class="rd-head-title"><small id="r-book"></small><span id="r-chapter"></span></div>
@@ -2860,7 +2872,7 @@ const IDENT_SHOW = { seal: '印章字', text: '名称与副标题', stats: '头�
 /* ---------- 版本：跟随 GitHub 仓库的最新 tag ---------- */
 const REPO = 'bizihucom/zihu';
 const REPO_URL = 'https://github.com/' + REPO;
-const APP_VER = '2.5.2';   // 离线兜底；发新 tag 时同步这里的数字
+const APP_VER = '2.5.3';   // 离线兜底；发新 tag 时同步这里的数字
 let GH_TAG = '';
 const verText = () => GH_TAG || ('v' + APP_VER);
 const verHref = () => (GH_TAG ? `${REPO_URL}/releases/tag/${GH_TAG}` : `${REPO_URL}/releases`);
@@ -2919,7 +2931,7 @@ const DEFAULT_MODE = (() => {
 })();
 const DEFAULTS = {
   version: 1, app: '纸湖', identity: { ...IDENTITY_DEFAULTS },
-  settings: { theme: 'paper', font: 'serif', size: 18, lh: 1.9, ls: 0, pp: 0.9, margin: 2, mode: DEFAULT_MODE, anim: 'slide', ttsRate: 1, autoSec: 8, wheel: true, tapZone: true, autoTheme: true, glass: false, twoCol: false, rule: false, ruleStyle: 'solid', ruleW: 1, ruleDash: 6, ruleGap: 6, ruleAlpha: 0.18, ruleOff: -6, ruleOffVer: 2, textAlpha: 100, bgId: '', bgAlpha: 0.35, bgSat: 100, bgRot: 0, bgBlur: 0, rot: 0, indent: 2, vtext: 0 },
+  settings: { theme: 'paper', font: 'serif', size: 18, lh: 1.9, ls: 0, pp: 0.9, margin: 2, mode: DEFAULT_MODE, anim: 'slide', ttsRate: 1, autoSec: 8, wheel: true, tapZone: true, autoTheme: true, glass: false, twoCol: false, rule: false, ruleStyle: 'solid', ruleW: 1, ruleDash: 6, ruleGap: 6, ruleAlpha: 0.18, ruleOff: -6, ruleOffVer: 2, textAlpha: 100, bgId: '', bgAlpha: 0.35, bgSat: 100, bgRot: 0, bgBlur: 0, rot: 0, indent: 2, vtext: 0, followShelfBg: false },
   shelf: { view: 'grid', sort: 'recent', filter: 'all', theme: 'auto', skin: 'paper', mode: 'book', perPage: 200, titleStrip: '【】「」《》', fullWidth: false, bgId: '', bgBlur: 0, bgDim: 80, bgFit: 'cover', tintOn: true, tintAuto: true, tint: '', tintA: 14, tintHover: 12, lum: 0.5 },
   collections: [],
   lastBook: null,
@@ -3094,6 +3106,9 @@ function mergeCfg(saved) {
   // 收藏从筛选项升级成独立模式：老配置里存着 filter:'fav' 的直接搬过去
   if (shelf.filter === 'fav') { shelf.filter = 'all'; shelf.mode = 'fav'; }
   const settings = { ...DEFAULTS.settings, ...(c.settings || {}) };
+  // 书架选了自定义背景皮肤时，阅读器背景默认跟随书架；非自定义皮肤下不跟随
+  if (!c.settings || !('followShelfBg' in c.settings)) settings.followShelfBg = shelf.skin === 'custom';
+  else if (shelf.skin !== 'custom') settings.followShelfBg = false;
   // 行线偏移从「0 起往上」改成「0 贴行底、正数往下」：老存档的数值取反，线看上去还是原来的位置
   if (settings.ruleOffVer !== 2) {
     if (c.settings && typeof c.settings.ruleOff === 'number') settings.ruleOff = -c.settings.ruleOff;
@@ -4600,6 +4615,13 @@ function applyShelfTheme(opts) {
     if (Reader.isOpen && Reader.layout) Reader.layout();
   };
 
+  // 书架切到自定义背景皮肤时，阅读器背景自动跟随书架；切走就取消（启动不改，按配置来）
+  let followChanged = false;
+  if (prevSkin && prevSkin !== skin) {
+    const want = skin === 'custom';
+    if (S.cfg.settings.followShelfBg !== want) { S.cfg.settings.followShelfBg = want; followChanged = true; if (S.cfgReady) Store.schedule(); }
+  }
+
   // 1) 皮肤专属纸色：换了皮肤，旧主题就不适用了，回到新皮肤的默认纸色。
   //    用户在设置里主动点皮肤时，「纸白」这种出厂值也跟着换（不然切到苹果还是米黄纸）；
   //    只是启动时读配置则不插手，免得把你在某皮肤下手选的纸色改掉。
@@ -4617,6 +4639,7 @@ function applyShelfTheme(opts) {
   if (skin === 'custom') { root.dataset.shade = shade; _shBgLoad = applyShelfBg(); }
   else { delete root.dataset.shade; delete root.dataset.fit; }
   $('#theme-swap').dataset.state = mode === 'dark' ? 'b' : 'a';
+  if (followChanged || (skin === 'custom' && S.cfg.settings.followShelfBg)) applySettings();
 }
 function cycleShelfTheme() {
   S.cfg.shelf.theme = document.documentElement.dataset.mode === 'dark' ? 'light' : 'dark'; Store.schedule(); applyShelfTheme();
@@ -5034,6 +5057,32 @@ async function applyBgImage() {
   _bgUrl = URL.createObjectURL(blob);
   el.style.backgroundImage = 'url("' + _bgUrl + '")';
 }
+/* 阅读器跟随书架背景：书架那张图存在同一个 IndexedDB（shelfbg.<id>），这里共用一份，
+   柔化 / 淡化 / 铺法 / 深浅都照书架当前设置来 */
+let _rShUrl = '', _rShId = '', _rShSeq = 0;
+function applyShelfFollowBg() {
+  const s = S.cfg.settings, sh = S.cfg.shelf, r = $('#reader');
+  if (!r) return Promise.resolve();
+  const follow = !!(s.followShelfBg && sh.skin === 'custom');
+  r.dataset.follow = follow ? '1' : '0';
+  const img = $('#r-shbg-img'); if (!img) return Promise.resolve();
+  const blur = clamp(+sh.bgBlur || 0, 0, 40), dim = clamp(+sh.bgDim ?? 80, 2, 98);
+  r.style.setProperty('--rd-shbg-blur', blur + 'px');
+  r.style.setProperty('--rd-shbg-zoom', (1 + (blur * 3) / Math.max(1, Math.min(innerWidth, innerHeight))).toFixed(4));
+  r.style.setProperty('--rd-shbg-dim', (dim / 100).toFixed(2));
+  r.dataset.followFit = sh.bgFit === 'contain' ? 'contain' : 'cover';
+  const id = follow ? (sh.bgId || '') : '';
+  if (id === _rShId) return Promise.resolve();
+  if (_rShUrl) { URL.revokeObjectURL(_rShUrl); _rShUrl = ''; }
+  _rShId = id; img.style.backgroundImage = 'none';
+  if (!id) return Promise.resolve();
+  const seq = ++_rShSeq;
+  return idb.getBig('shelfbg.' + id).then((blob) => {
+    if (!blob || seq !== _rShSeq || _rShId !== id) return;
+    _rShUrl = URL.createObjectURL(blob);
+    img.style.backgroundImage = 'url("' + _rShUrl + '")';
+  });
+}
 function dropBgImage(id) {
   if (id) idb.del('bgimg.' + id);
   if (_bgUrl) { URL.revokeObjectURL(_bgUrl); _bgUrl = ''; }
@@ -5076,7 +5125,10 @@ function normRot(v) { const n = Math.round((+v || 0) / 90) * 90 % 360; return n 
 
 function applySettings() {
   const s = S.cfg.settings; const r = $('#reader');
-  r.dataset.theme = s.theme; r.dataset.mode = s.mode; r.dataset.anim = s.anim;
+  const follow = !!(s.followShelfBg && S.cfg.shelf.skin === 'custom');
+  r.dataset.theme = follow ? SKIN_PAPER.custom[document.documentElement.dataset.shade === 'dark' ? 'dark' : 'light'] : s.theme;
+  if (follow) r.style.setProperty('--rd-bg', 'var(--sh-canvas)'); else r.style.removeProperty('--rd-bg');
+  r.dataset.mode = s.mode; r.dataset.anim = s.anim;
   // 竖排只在分页下成立（列是横向排的，纵向滚动读不下去），所以模式切走时竖排自动失效
   const vtext = !!s.vtext && s.mode !== 'scroll';
   r.dataset.vtext = vtext ? '1' : '0';
@@ -5108,6 +5160,7 @@ function applySettings() {
   applyGlass();
   applyRule();
   applyBgImage();      // 背景层的宽高要跟着屏幕方向变（转 90 度时宽高互换）
+  applyShelfFollowBg();
   syncCodeField();
 }
 
@@ -5809,16 +5862,20 @@ const Reader = {
     const R = this; const s = S.cfg.settings; const body = $('#r-right-body'); const m4 = m4Now();
     const skinNow = SKINS.some((x) => x.v === S.cfg.shelf.skin) ? S.cfg.shelf.skin : 'paper';
     const themes = THEMES.filter((t) => !t.skin || t.skin === skinNow);
+    const followShelf = !!s.followShelfBg && skinNow === 'custom';
     const slider = (id, label, min, max, step, val, fmtFn, unit) => `<div class="set-row"><label>${label}</label><input type="range" class="rng" id="${id}" min="${min}" max="${max}" step="${step}" value="${val}"><span class="val" id="${id}-v">${fmtFn(val)}${unit}</span></div>`;
     const seg = (id, opts, cur) => `<div class="set-row"><div class="seg" id="${id}">${opts.map((o) => `<button data-v="${o.v}" aria-pressed="${o.v === cur}">${o.n}</button>`).join('')}</div></div>`;
     const toggle = (id, label, on, desc) => `<div class="set-row"><div style="flex:1;min-width:0"><div>${label}</div>${desc ? `<div style="font-size:12px;color:var(--rd-muted)">${desc}</div>` : ''}</div><button class="t-toggle" id="${id}" role="switch" data-on="${!!on}" aria-label="${label}"><span class="t-toggle-thumb"></span></button></div>`;
     body.innerHTML = `
-      <div class="set-group"><h4>${ic('sun')} 背景${s.autoTheme === false ? `<button class="linkbtn" id="follow-mode" title="界面切到深色时，纸张也一起变深">跟随界面</button>` : ''}</h4><div class="sws">${themes.map((t) => `<button class="sw" data-th="${t.id}" aria-pressed="${t.id === s.theme}" title="${t.name}" style="--sw:${t.bg};--sw-fg:${DARK_THEMES.includes(t.id) ? '#eee' : '#333'}"><i></i></button>`).join('')}</div>
+      <div class="set-group"><h4>${ic('sun')} 背景${s.autoTheme === false ? `<button class="linkbtn" id="follow-mode" title="界面切到深色时，纸张也一起变深">跟随界面</button>` : ''}</h4>
+        ${skinNow === 'custom' ? toggle('followShelf', '跟随书架', followShelf, '用书架的背景图与淡化，纸色随书架深浅') : ''}
+        ${followShelf ? '<div class="panel-tip" style="margin-top:8px">阅读器背景正跟着书架走：图片、柔化、淡化、深浅都按书架的设置；想单独给阅读器设背景，先关掉「跟随书架」。</div>'
+        : `<div class="sws">${themes.map((t) => `<button class="sw" data-th="${t.id}" aria-pressed="${t.id === s.theme}" title="${t.name}" style="--sw:${t.bg};--sw-fg:${DARK_THEMES.includes(t.id) ? '#eee' : '#333'}"><i></i></button>`).join('')}</div>
         <div class="set-row" style="margin-top:10px;gap:8px"><button class="btn btn--sm" id="bg-add">${ic('plus')} 导入背景图</button>${s.bgId ? `<button class="btn btn--sm" id="bg-del">移除</button>` : ''}</div>
         ${s.bgId ? slider('bgAlpha', '图片透明度', 5, 100, 5, Math.round((s.bgAlpha || 0) * 100), (v) => v, '%') + slider('bgSat', '饱和度', 0, 200, 10, s.bgSat, (v) => v, '%')
           + `<div class="set-row"><label>方向</label><div class="seg" id="bgRot">${[0, 90, 180, 270].map((d) => `<button data-v="${d}" aria-pressed="${normRot(s.bgRot || 0) === d}">${d}°</button>`).join('')}</div></div>`
           + slider('bgBlur', '高斯模糊', 0, 40, 1, s.bgBlur, (v) => v, 'px')
-          + '<div class="panel-tip">图片垫在纸色之上、文字之下。透明度低时纸色透出来当蒙版，深色纸配亮图建议压到 30% 以下；模糊会把线条和明暗揉开，相当于给文字铺一层磨砂底。</div>' : ''}</div>
+          + '<div class="panel-tip">图片垫在纸色之上、文字之下。透明度低时纸色透出来当蒙版，深色纸配亮图建议压到 30% 以下；模糊会把线条和明暗揉开，相当于给文字铺一层磨砂底。</div>' : ''}`}</div>
       <div class="set-group"><h4>${ic('type')} 字体</h4><div class="set-row"><div class="fonts">${Object.entries(FONTS).map(([k, f]) => `<button class="fchip" data-f="${k}" aria-pressed="${k === s.font}" style="font-family:${esc(f.family)}" title="切换为${f.name}">${f.name}</button>`).join('')}${CUSTOM_FONTS.map((f) => `<button class="fchip fchip--custom" data-f="${f.id}" aria-pressed="${f.id === s.font}" style="font-family:${esc(fontFamilyOf(f.id))}" title="${esc(f.name)}（本机导入）"><span class="fname">${esc(f.name)}</span><span class="fchip-x" data-fdel="${f.id}" role="button" aria-label="删除这个字体">×</span></button>`).join('')}<button class="fchip fchip--add" id="font-add" title="导入本机的 ttf / otf / woff 字体">＋ 自定义</button>${canLocalFonts() ? `<button class="fchip" id="font-sys" title="从这台电脑已安装的字体里选">系统字体</button>` : ''}</div></div>
         <div class="set-row" style="margin-top:10px"><button class="stepbtn" id="sz-minus">${ic('minus')}</button>${slider('sz', '字号', 13, 32, 1, s.size, (v) => v, 'px')}<button class="stepbtn" id="sz-plus">${ic('plus')}</button></div>
         ${slider('lh', '行距', 1.3, 2.6, 0.05, s.lh, (v) => (+v).toFixed(2), '')}
@@ -5911,6 +5968,7 @@ const Reader = {
     bindSeg('rot', (v) => { s.rot = normRot(v); R.applySettingChange(true); R.renderSettings(); });
     const bindToggle = (id, fn) => { const b = $('#' + id); if (!b) return; b.addEventListener('click', () => { b.classList.add('is-init'); const on = b.dataset.on !== 'true'; b.dataset.on = on; fn(on); }); };
     bindToggle('anim', (on) => { s.anim = on ? 'slide' : 'none'; applySettings(); Store.schedule(); }); bindToggle('wheel', (on) => { s.wheel = on; Store.schedule(); }); bindToggle('tap', (on) => { s.tapZone = on; Store.schedule(); });
+    bindToggle('followShelf', (on) => { s.followShelfBg = on; applySettings(); Store.schedule(); R.renderSettings(); });
     bindToggle('glass', (on) => { s.glass = on; applyGlass(); Store.schedule(); });
     bindToggle('twoCol', (on) => { s.twoCol = on; R.applySettingChange(true); });
     bindToggle('rule', (on) => { s.rule = on; applyRule(); R.renderSettings(); Store.schedule(); });
@@ -5973,6 +6031,7 @@ const Reader = {
     const R = this;
     dropBgImage(S.cfg.settings.bgId);
     S.cfg.settings = { ...DEFAULTS.settings };
+    S.cfg.settings.followShelfBg = S.cfg.shelf.skin === 'custom';
     // 皮肤是书架那一层的设置，不跟着回 paper，只把纸色换回这个皮肤自己的默认色
     const skin = SKIN_PAPER[S.cfg.shelf.skin] ? S.cfg.shelf.skin : 'paper';
     S.cfg.settings.theme = SKIN_PAPER[skin][document.documentElement.dataset.mode === 'dark' ? 'dark' : 'light'];
