@@ -1297,6 +1297,23 @@ html[data-wide] .wrap { max-width: none; }
 .reader[data-follow-fit="contain"] .rd-shbg-img { background-size: contain; }
 .rd-shbg-dim { position: absolute; inset: 0; background: #000; opacity: var(--rd-shbg-dim, 0); }
 html[data-shade="light"] .reader .rd-shbg-dim { background: #fff; }
+/* 跟随书架时，阅读器的整套主题色都从书架主色派生：底、正文、次要文字、线、面板、按钮、强调色，
+   不再停在纸感主题的暖色上；明暗跟 data-shade 走。留在 [data-theme] 之后并用更高优先级覆盖它 */
+.reader[data-follow="1"] {
+  --rd-bg: var(--sh-canvas);
+  --rd-fg: var(--ink);
+  --rd-muted: var(--muted);
+  --rd-line: var(--line);
+  --rd-panel-bg: color-mix(in srgb, var(--sh-tint) 12%, #eef2f6);
+  --rd-btn-bg: color-mix(in srgb, var(--sh-tint) 18%, #e4eaf0);
+  --rd-accent: var(--accent);
+  color-scheme: light;
+}
+html[data-shade="dark"] .reader[data-follow="1"] {
+  --rd-panel-bg: color-mix(in srgb, var(--sh-tint) 12%, #14171e);
+  --rd-btn-bg: color-mix(in srgb, var(--sh-tint) 18%, #1f242e);
+  color-scheme: dark;
+}
 .reader.is-leaving { animation: reader-out var(--modal-close-dur) var(--modal-ease) both; }
 @keyframes reader-out { from { opacity: 1; scale: 1; } to { opacity: 0; scale: 1.01; } }
 
@@ -2199,7 +2216,9 @@ html[data-skin="custom"] body::before { display: none; }
 html[data-skin="custom"] { --sh-tint: #7d8b99; --sh-a: 14%; --sh-a2: 26%; }
 html[data-skin="custom"][data-shade="light"] {
   color-scheme: light;
-  --bg: transparent;
+  /* 不写 transparent：--bg 还被当成「墨底的对比色」用在 .btn--ink / toast / tooltip 上，
+     写成透明这些地方的字就没了。画布图在 .sh-bg 层里盖着，这里给实色不影响透图 */
+  --bg: var(--sh-canvas);
   --surface: color-mix(in srgb, var(--sh-tint) var(--sh-a), rgb(255 255 255 / .78));
   --surface-2: color-mix(in srgb, var(--sh-tint) var(--sh-a2), rgb(255 255 255 / .86));
   --ink: color-mix(in srgb, var(--sh-tint) 5%, #17191e);
@@ -2223,7 +2242,7 @@ html[data-skin="custom"][data-shade="light"] {
 }
 html[data-skin="custom"][data-shade="dark"] {
   color-scheme: dark;
-  --bg: transparent;
+  --bg: var(--sh-canvas);
   --surface: color-mix(in srgb, var(--sh-tint) var(--sh-a), rgb(14 16 22 / .66));
   --surface-2: color-mix(in srgb, var(--sh-tint) var(--sh-a2), rgb(22 25 33 / .8));
   --ink: color-mix(in srgb, var(--sh-tint) 6%, #f5f6f9);
@@ -2430,7 +2449,7 @@ s.parentNode.insertBefore(hm, s);
     <span class="sf-lead">纸湖是开源项目（AGPL-3.0），源码与版本更新在</span>
     <span class="sf-lead-sm">AGPL-3.0 · 源码在</span>
     <a href="https://github.com/bizihucom/zihu" target="_blank" rel="noopener noreferrer">github.com/bizihucom/zihu</a>
-    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v2.5.3</a>
+    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v2.5.4</a>
   </footer>
 </div>
 
@@ -2872,7 +2891,7 @@ const IDENT_SHOW = { seal: '印章字', text: '名称与副标题', stats: '头�
 /* ---------- 版本：跟随 GitHub 仓库的最新 tag ---------- */
 const REPO = 'bizihucom/zihu';
 const REPO_URL = 'https://github.com/' + REPO;
-const APP_VER = '2.5.3';   // 离线兜底；发新 tag 时同步这里的数字
+const APP_VER = '2.5.4';   // 离线兜底；发新 tag 时同步这里的数字
 let GH_TAG = '';
 const verText = () => GH_TAG || ('v' + APP_VER);
 const verHref = () => (GH_TAG ? `${REPO_URL}/releases/tag/${GH_TAG}` : `${REPO_URL}/releases`);
