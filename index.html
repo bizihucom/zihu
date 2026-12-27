@@ -1307,12 +1307,28 @@ html[data-shade="light"] .reader .rd-shbg-dim { background: #fff; }
   --rd-panel-bg: color-mix(in srgb, var(--sh-tint) 12%, #eef2f6);
   --rd-btn-bg: color-mix(in srgb, var(--sh-tint) 18%, #e4eaf0);
   --rd-accent: var(--accent);
+  /* 栏底色不能用 oklch 混 --rd-bg：--rd-bg 是 srgb color-mix，Chromium 对嵌套 mix 在 oklch 下会丢色相
+     （算成 none），栏就成中性灰、背景暖色再透进来就发粉。这里直接用 srgb 按主色混出偏实的浅底 */
+  --rd-bar-bg: color-mix(in srgb, var(--sh-tint) 14%, rgb(255 255 255 / .92));
   color-scheme: light;
 }
 html[data-shade="dark"] .reader[data-follow="1"] {
   --rd-panel-bg: color-mix(in srgb, var(--sh-tint) 12%, #14171e);
   --rd-btn-bg: color-mix(in srgb, var(--sh-tint) 18%, #1f242e);
+  --rd-bar-bg: color-mix(in srgb, var(--sh-tint) 14%, rgb(18 21 28 / .92));
   color-scheme: dark;
+}
+/* 同一条 Chromium 嵌套 color-mix 限制：文字透明度 / 选中气泡悬停 / 玻璃折射栏也用 oklch 混了 --rd-bg，
+   跟随状态下换成 srgb 混，避免丢色相 */
+.reader[data-follow="1"][data-text-alpha] .rd-flow { color: color-mix(in srgb, var(--rd-fg) calc(var(--rd-text-alpha) * 1%), var(--rd-bg)); }
+.reader[data-follow="1"] .sel-pop button:hover { background: color-mix(in srgb, var(--sh-tint) 14%, transparent); }
+html.glass-refract:not([data-skin="mono"]) .reader[data-follow="1"] .rd-bar,
+html.glass-refract:not([data-skin="mono"]) .reader[data-follow="1"] .rd-bar--bottom {
+  background: color-mix(in srgb, var(--sh-tint) 14%, rgb(255 255 255 / .7));
+}
+html.glass-refract[data-shade="dark"]:not([data-skin="mono"]) .reader[data-follow="1"] .rd-bar,
+html.glass-refract[data-shade="dark"]:not([data-skin="mono"]) .reader[data-follow="1"] .rd-bar--bottom {
+  background: color-mix(in srgb, var(--sh-tint) 14%, rgb(18 21 28 / .7));
 }
 .reader.is-leaving { animation: reader-out var(--modal-close-dur) var(--modal-ease) both; }
 @keyframes reader-out { from { opacity: 1; scale: 1; } to { opacity: 0; scale: 1.01; } }
@@ -2449,7 +2465,7 @@ s.parentNode.insertBefore(hm, s);
     <span class="sf-lead">纸湖是开源项目（AGPL-3.0），源码与版本更新在</span>
     <span class="sf-lead-sm">AGPL-3.0 · 源码在</span>
     <a href="https://github.com/bizihucom/zihu" target="_blank" rel="noopener noreferrer">github.com/bizihucom/zihu</a>
-    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v2.5.4</a>
+    <a class="sf-ver" data-ver href="https://github.com/bizihucom/zihu/releases" target="_blank" rel="noopener noreferrer">v2.5.5</a>
   </footer>
 </div>
 
@@ -2891,7 +2907,7 @@ const IDENT_SHOW = { seal: '印章字', text: '名称与副标题', stats: '头�
 /* ---------- 版本：跟随 GitHub 仓库的最新 tag ---------- */
 const REPO = 'bizihucom/zihu';
 const REPO_URL = 'https://github.com/' + REPO;
-const APP_VER = '2.5.4';   // 离线兜底；发新 tag 时同步这里的数字
+const APP_VER = '2.5.5';   // 离线兜底；发新 tag 时同步这里的数字
 let GH_TAG = '';
 const verText = () => GH_TAG || ('v' + APP_VER);
 const verHref = () => (GH_TAG ? `${REPO_URL}/releases/tag/${GH_TAG}` : `${REPO_URL}/releases`);
